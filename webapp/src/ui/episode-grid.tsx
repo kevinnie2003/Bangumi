@@ -5,6 +5,7 @@ import { episodeLabel } from '../lib/api'
 import { isAired, markEpisodes, markUntil } from '../lib/collect'
 import { today } from '../lib/format'
 import { push } from '../lib/router'
+import { settings } from '../lib/settings'
 import type { EpisodeStatus } from '../lib/types'
 import { requireLogin } from './composer'
 import { showMenu, toastError } from './overlay'
@@ -84,7 +85,9 @@ export function EpisodeGrid({ subjectId, marks, canMark }: Props) {
         }}
       >
         {episode.sort}
-        <i style={{ opacity: Math.min(1, episode.comment / maxComment) }} />
+        {settings.value.hasHeat && (
+          <i style={{ opacity: Math.min(1, episode.comment / maxComment) }} />
+        )}
       </button>
     )
   }

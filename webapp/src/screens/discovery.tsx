@@ -5,48 +5,21 @@ import { compact, SUBJECT_TYPES } from '../lib/format'
 import { airTime, useOnAir, weekdayOf, WEEKDAYS } from '../lib/onair'
 import { useQuery } from '../lib/query'
 import { push } from '../lib/router'
-import { me } from '../lib/session'
+import { settings } from '../lib/settings'
 import type { SubjectType } from '../lib/types'
 import { Section, Status } from '../ui/common'
-import { Icon, type IconName } from '../ui/icon'
 import { SubjectCard } from '../ui/items'
 import { Scroll } from '../ui/scroll'
+import { MenuGrid } from './channels'
 
 const HOUR = 60 * 60 * 1000
 
 export const useCalendar = () => useQuery('calendar', fetchCalendar, { ttl: 6 * HOUR })
 
-const season = () => {
-  const date = new Date()
-  return { year: date.getFullYear(), month: Math.floor(date.getMonth() / 3) * 3 + 1 }
-}
-
-const MENU: { label: string; icon: IconName; open: () => void }[] = [
-  { label: '排行榜', icon: 'chart', open: () => push('Rank', { type: 2 }) },
-  { label: '每日放送', icon: 'calendar', open: () => push('Calendar') },
-  {
-    label: '新番',
-    icon: 'star-outline',
-    open: () => push('Rank', { type: 2, sort: 'collects', title: '新番', ...season() })
-  },
-  { label: '搜索', icon: 'search', open: () => push('Search', {}) },
-  { label: '目录', icon: 'folder', open: () => push('Indexes') },
-  {
-    label: '热门',
-    icon: 'heart-outline',
-    open: () => push('Rank', { type: 2, sort: 'trends', title: '热门' })
-  },
-  {
-    label: '好友',
-    icon: 'account',
-    open: () => (me.value ? push('Friends', { username: me.value.username }) : push('Login'))
-  },
-  { label: '设置', icon: 'settings', open: () => push('Settings') }
-]
-
 export function Discovery() {
   const calendar = useCalendar()
   const [version, setVersion] = useState(0)
+  const { menu, menuColumns, hasToday, trendingTypes } = settings.value
 
   return (
     <Scroll
@@ -55,18 +28,9 @@ export function Discovery() {
         await calendar.refresh()
       }}
     >
-      <div class='discovery-menu'>
-        {MENU.map(({ label, icon, open }) => (
-          <button key={label} onClick={open}>
-            <span>
-              <Icon name={icon} size={24} />
-            </span>
-            {label}
-          </button>
-        ))}
-      </div>
-      <Today calendar={calendar} />
-      {SUBJECT_TYPES.map(({ type, label }) => (
+      <MenuGrid keys={menu} columns={menuColumns} />
+      {hasToday && <Today calendar={calendar} />}
+      {SUBJECT_TYPES.filter(({ type }) => trendingTypes.includes(type)).map(({ type, label }) => (
         <Trending key={type} type={type} label={label} version={version} />
       ))}
     </Scroll>

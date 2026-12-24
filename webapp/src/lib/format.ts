@@ -1,4 +1,5 @@
 /** 文字与时间 */
+import { settings } from './settings'
 import type { CollectionType, SubjectType } from './types'
 
 export const SUBJECT_TYPES: { type: SubjectType; label: string }[] = [
@@ -85,7 +86,7 @@ export const decode = (text: string) =>
   })
 
 export const titleOf = ({ nameCN, name }: { nameCN?: string; name?: string }) =>
-  decode(nameCN || name || '')
+  decode((settings.value.isOriginalFirst ? name || nameCN : nameCN || name) || '')
 
 export const compact = (value: number) =>
   value >= 10000 ? `${(value / 10000).toFixed(1)}万` : String(value)

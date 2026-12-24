@@ -1,7 +1,8 @@
 /** 收藏管理面板 */
 import { useRef, useState } from 'preact/hooks'
-import { deleteInterest, updateInterest } from '../lib/collect'
+import { completeEpisodes, deleteInterest, updateInterest } from '../lib/collect'
 import { COLLECTION_TYPES, SCORE_LABELS, statusLabel } from '../lib/format'
+import { settings } from '../lib/settings'
 import type { CollectionType, Interest, SubjectType } from '../lib/types'
 import { requireLogin } from './composer'
 import { Segments, Switch } from './common'
@@ -118,14 +119,19 @@ function Manage({
               disabled={isSaving}
               onClick={() =>
                 run(
-                  () =>
-                    updateInterest(id, {
+                  async () => {
+                    await updateInterest(id, {
                       type: status,
                       rate,
                       comment,
                       tags: selected,
                       private: isPrivate
-                    }),
+                    })
+                    const isEpisodic = type === 2 || type === 6
+                    if (settings.value.isAutoComplete && status === 2 && isEpisodic) {
+                      await completeEpisodes(id)
+                    }
+                  },
                   '已保存',
                   close
                 )

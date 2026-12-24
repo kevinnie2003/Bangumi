@@ -45,6 +45,13 @@
   color-scheme: dark;
 }
 
+:root[data-theme='dark'][data-black='false'] {
+  --bg: rgb(22, 22, 24);
+  --level: rgb(34, 34, 37);
+  --level2: rgb(50, 50, 54);
+  --bar: rgba(30, 30, 33, 0.82);
+}
+
 *,
 *::before,
 *::after {
@@ -639,6 +646,12 @@ svg {
   background: var(--main-light);
 }
 
+.wrap-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .tag {
   flex: none;
   padding: 1px 6px;
@@ -751,7 +764,7 @@ textarea.field {
   display: block;
   overflow: hidden;
   background: var(--level2);
-  border-radius: 8px;
+  border-radius: var(--cover-radius, 8px);
 }
 
 .cover img {
@@ -772,7 +785,7 @@ textarea.field {
 }
 
 .avatar {
-  border-radius: 9px;
+  border-radius: var(--avatar-radius, 8px);
 }
 
 .avatar-round {
@@ -1118,6 +1131,10 @@ textarea.field {
   background: rgb(24, 24, 26);
 }
 
+:root[data-theme='dark'][data-black='false'] .sheet {
+  background: rgb(34, 34, 37);
+}
+
 .overlay[data-closing='true'] .overlay-mask {
   opacity: 0;
   transition: opacity 0.22s;
@@ -1222,6 +1239,16 @@ textarea.field {
   border-radius: 10px;
   resize: none;
   touch-action: pan-y;
+}
+
+.composer-heading {
+  flex: none;
+  height: 42px;
+  margin: 0 var(--wind) 8px;
+  padding: 0 12px;
+  font-weight: 600;
+  background: var(--level2);
+  border-radius: 10px;
 }
 
 .composer-bar {

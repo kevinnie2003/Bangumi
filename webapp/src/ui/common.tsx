@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { compact, titleOf } from '../lib/format'
 import { pop } from '../lib/router'
 import { HttpError } from '../lib/http'
-import { settings } from '../lib/settings'
+import { isDark, setSetting, settings } from '../lib/settings'
 import type { Reaction } from '../lib/types'
 import { reactionUrl } from '../lib/emoji'
 import { Icon, type IconName } from './icon'
@@ -44,8 +44,21 @@ export const Header = ({ title, left, right, class: className = '' }: HeaderProp
   </header>
 )
 
+const toggleTheme = () => setSetting('theme', isDark.value ? 'light' : 'dark')
+
 export const LogoHeader = (props: Omit<HeaderProps, 'title'>) => (
-  <Header {...props} title={<Logo />} />
+  <Header
+    {...props}
+    title={
+      settings.value.isLogoToggle ? (
+        <button aria-label='切换主题' onClick={toggleTheme}>
+          <Logo />
+        </button>
+      ) : (
+        <Logo />
+      )
+    }
+  />
 )
 
 export const Loading = () => (
@@ -139,6 +152,26 @@ export function List<T>({
       )}
     </>
   )
+}
+
+/** 滚动到附近后为 true */
+export function useNear(distance = 400) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [isNear, setIsNear] = useState(false)
+  useEffect(() => {
+    if (!ref.current) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setIsNear(true)
+        observer.disconnect()
+      },
+      { root: ref.current.closest('.scroll'), rootMargin: `${distance}px 0px` }
+    )
+    observer.observe(ref.current)
+    return () => observer.disconnect()
+  }, [])
+  return { ref, isNear }
 }
 
 /** 逐帧渲染各个部分, 分散长页面的渲染耗时 */
@@ -282,7 +315,7 @@ export function Reactions({
   onSelect: (value: number) => void
 }) {
   const shown = list?.filter(item => item.users.length)
-  if (!shown?.length) return null
+  if (!shown?.length || !settings.value.hasReactions) return null
   return (
     <div class='reactions'>
       {shown.map(({ value, users }) => (

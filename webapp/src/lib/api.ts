@@ -89,10 +89,10 @@ async function call<T>(send: Transport, url: string, { json, ...options }: CallO
 }
 
 /** next.bgm.tv 不允许跨域, 经 Worker 转发 */
-const p1 = <T>(path: string, query?: Query, options?: CallOptions) =>
+export const p1 = <T>(path: string, query?: Query, options?: CallOptions) =>
   call<T>(proxied, withQuery(`${NEXT}/p1${path}`, query), options)
 
-const v0 = <T>(path: string, query?: Query, options?: CallOptions) =>
+export const v0 = <T>(path: string, query?: Query, options?: CallOptions) =>
   call<T>(direct, withQuery(`${API}/v0${path}`, query), options)
 
 const HEDGE_DELAY = 2500
@@ -137,8 +137,12 @@ export const fetchEpisodes = async (id: number) => {
   return (await p1<Page<Episode>>(`/subjects/${id}/episodes`, { limit })).data
 }
 
-export const fetchSubjectComments = (id: number, offset: number, type?: CollectionType) =>
-  p1<Page<SubjectComment>>(`/subjects/${id}/comments`, { limit: 30, offset, type })
+export const fetchSubjectComments = (
+  id: number,
+  offset: number,
+  type?: CollectionType,
+  limit = 30
+) => p1<Page<SubjectComment>>(`/subjects/${id}/comments`, { limit, offset, type })
 
 export const fetchSubjectCharacters = (id: number, offset: number) =>
   p1<Page<SubjectCharacter>>(`/subjects/${id}/characters`, { limit: 50, offset })
@@ -281,7 +285,7 @@ const fetchCollectionsP1 = async (
         nameCN: subject.nameCN,
         cover: subject.images?.common || '',
         date: '',
-        eps: Number(subject.info.match(/(\d+)话/)?.[1]) || 0,
+        eps: Number(subject.info?.match(/(\d+)话/)?.[1]) || 0,
         volumes: 0,
         score: subject.rating.score,
         rank: subject.rating.rank,
@@ -515,6 +519,10 @@ export type RakuenType =
 export const fetchRakuen = (type: RakuenType) =>
   p1<Page<RakuenItem>>('/rakuen/topics', { type, limit: 100 })
 
+/** 热门的条目讨论 */
+export const fetchHotTopics = (offset: number) =>
+  p1<Page<Topic>>('/trending/subjects/topics', { limit: 30, offset })
+
 export type GroupTopicMode = 'all' | 'joined' | 'created' | 'replied'
 
 export const fetchGroupTopics = (mode: GroupTopicMode, offset: number) =>
@@ -542,7 +550,7 @@ const toReplyBase = ({ user, ...comment }: CommentBase): ReplyBase => ({
   creator: user
 })
 
-const toReplies = (list: Comment[]): Reply[] =>
+export const toReplies = (list: Comment[]): Reply[] =>
   (list || []).map(item => ({
     ...toReplyBase(item),
     replies: (item.replies || []).map(toReplyBase)
@@ -678,7 +686,7 @@ async function submit(send: (formhash: string) => Promise<Response>) {
 
 const ACCEPT_JSON = { Accept: 'application/json, text/javascript, */*; q=0.01' }
 
-const submitForm = (path: string, form: Record<string, string | number>) =>
+export const submitForm = (path: string, form: Record<string, string | number>) =>
   submit(formhash =>
     webRequest(path, { form: { ...form, formhash, submit: 'submit' }, headers: ACCEPT_JSON })
   )

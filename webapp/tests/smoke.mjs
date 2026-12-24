@@ -1,140 +1,32 @@
 /**
- * 冒烟测试: 以 iPhone 视口打开构建产物, 上游接口由 upstream.mjs 模拟, 不访问外网
+ * 冒烟测试: 登录与常用操作
  *
  * npm run build && npm test
  * BROWSER=webkit npm test
  */
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createUpstream } from './upstream.mjs'
-
-const root = fileURLToPath(new URL('..', import.meta.url))
-const output = path.join(root, 'tests/output')
-mkdirSync(output, { recursive: true })
-
-process.env.DIST_DIR = path.join(root, 'dist')
-
-const { startServer } = await import('../../pwa/tests/server.mjs')
-const playwright = createRequire(new URL('../../pwa/package.json', import.meta.url))('playwright')
-const browserName = process.env.BROWSER || 'chromium'
-
-const WIDTH = 402
-const HEIGHT = 812
-const HOME_INDICATOR = 34
-
-const upstream = createUpstream()
-const { state } = upstream
-globalThis.fetch = upstream.fetch
-
-const { server, url } = await startServer()
-const browser = await playwright[browserName].launch()
-const context = await browser.newContext({
-  viewport: { width: WIDTH, height: HEIGHT },
-  deviceScaleFactor: 2,
-  hasTouch: true,
-  isMobile: true,
-  locale: 'zh-CN',
-  timezoneId: 'Asia/Shanghai',
-  colorScheme: 'dark'
-})
-
-// Service Worker 生效后 WebKit 的请求不经过 context.route, 因此由本地服务器模拟 api.bgm.tv
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': '*',
-  'Access-Control-Allow-Methods': '*'
-}
-const api = createServer(async (request, response) => {
-  if (request.method === 'OPTIONS') return response.writeHead(204, CORS).end()
-  // 不作响应, 由页面自行超时
-  if (state.isStalled) return
-  let body = ''
-  for await (const chunk of request) body += chunk
-  const { status = 200, json } = upstream.api({
-    method: request.method,
-    url: new URL(request.url, 'https://api.bgm.tv'),
-    headers: request.headers,
-    body
-  })
-  response.writeHead(status, { ...CORS, 'Content-Type': 'application/json' })
-  response.end(json && JSON.stringify(json))
-})
-await new Promise(resolve => api.listen(0, '127.0.0.1', resolve))
-await context.addInitScript(origin => {
-  const { fetch } = window
-  window.fetch = (input, init) =>
-    fetch(typeof input === 'string' ? input.replace('https://api.bgm.tv', origin) : input, init)
-}, `http://localhost:${api.address().port}`)
-await context.route(/^https:/, route => route.abort())
-
-const page = await context.newPage()
-page.setDefaultTimeout(8000)
-const errors = []
-page.on('pageerror', error => errors.push(error.stack || error.message))
-
-if (browserName === 'chromium') {
-  const cdp = await context.newCDPSession(page)
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', {
-    insets: { bottom: HOME_INDICATOR, bottomMax: HOME_INDICATOR }
-  })
-}
-
-const scene = () => page.locator('.scene:not([data-covered])').last()
-const visible = selector => scene().locator(selector).filter({ visible: true })
-const button = name =>
-  scene().getByRole('button', { name, exact: true }).filter({ visible: true }).first()
-const overlay = page.locator('.overlay')
-const settled = () => page.waitForTimeout(500)
-const back = async () => {
-  await scene().getByRole('button', { name: '返回' }).tap()
-  await settled()
-}
-const selectTab = async name => {
-  await page.locator('.tab-item').filter({ hasText: name }).tap()
-  await settled()
-}
-const progress = () =>
-  visible('.card')
-    .filter({ hasText: '在看动画' })
-    .first()
-    .locator('.card-progress')
-    .innerText()
-    .then(text => text.replace(/\s/g, ''))
-
-async function fillLogin(captcha) {
-  const input = visible('input')
-  await input.nth(0).fill('a@example.com')
-  await input.nth(1).fill('password')
-  await input.nth(2).fill(captcha)
-  await visible('.button-main').tap()
-}
-async function login(captcha) {
-  await button('登录').tap()
-  await fillLogin(captcha)
-  await visible('.card').first().waitFor()
-}
-
-let failed = 0
-let count = 0
-async function step(name, run) {
-  const start = Date.now()
-  count++
-  try {
-    await run()
-    assert.deepEqual(errors.splice(0), [], '页面有未处理的异常')
-    console.log(`✔ ${name} (${Date.now() - start}ms)`)
-  } catch (error) {
-    failed++
-    console.log(`✘ ${name}\n${error.stack}`)
-    await page
-      .screenshot({ path: path.join(output, `${browserName}-${count}.png`) })
-      .catch(() => {})
-  }
-}
+import {
+  state,
+  url,
+  browserName,
+  context,
+  page,
+  scene,
+  visible,
+  button,
+  overlay,
+  settled,
+  back,
+  selectTab,
+  progress,
+  fillLogin,
+  login,
+  step,
+  WIDTH,
+  HEIGHT,
+  HOME_INDICATOR,
+  finish
+} from './setup.mjs'
 
 await step('未登录时可以打开, 验证码错误时提示并可重试', async () => {
   await page.goto(url)
@@ -403,10 +295,4 @@ await step('沿用旧版的登录与主题, 并清除旧版缓存', async () => 
   assert.deepEqual(cookies, { chii_sid: 'S1', chii_auth: 'AUTH' })
 })
 
-await browser.close()
-api.closeAllConnections()
-api.close()
-server.closeAllConnections()
-server.close()
-console.log(failed ? `${failed} 项未通过` : '全部通过')
-process.exit(failed ? 1 : 0)
+await finish()

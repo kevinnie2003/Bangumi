@@ -15,7 +15,9 @@ interface ComposerOptions {
   draftKey: string
   initial?: string
   maxLength?: number
-  onSubmit: (content: string) => Promise<unknown>
+  /** 需要填写标题时的提示文字 */
+  heading?: string
+  onSubmit: (content: string, heading: string) => Promise<unknown>
 }
 
 /** 未登录时转到登录页 */
@@ -44,15 +46,23 @@ function Composer({
   draftKey,
   initial = '',
   maxLength,
+  heading,
   onSubmit,
   onClose
 }: ComposerOptions & { onClose: () => void }) {
   const [value, setValue] = useState(() => readLocal<string>(`draft:${draftKey}`) || initial)
+  const [name, setName] = useState(() => readLocal<string>(`draft-title:${draftKey}`) || '')
   const [isEmoji, setIsEmoji] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const isReady = !!value.trim() && (!heading || !!name.trim())
 
   useLayoutEffect(() => {
+    if (heading && !name) {
+      nameInput.current!.focus({ preventScroll: true })
+      return
+    }
     const element = input.current!
     element.focus({ preventScroll: true })
     element.setSelectionRange(element.value.length, element.value.length)
@@ -78,11 +88,12 @@ function Composer({
 
   const send = async (close: () => void) => {
     const content = value.trim()
-    if (!content || isSending) return
+    if (!isReady || isSending) return
     setIsSending(true)
     try {
-      await onSubmit(content)
+      await onSubmit(content, name.trim())
       writeLocal(`draft:${draftKey}`, null)
+      writeLocal(`draft-title:${draftKey}`, null)
       close()
     } catch (error) {
       toastError(error)
@@ -94,11 +105,26 @@ function Composer({
     <Sheet title={title} class='composer' onClose={onClose}>
       {close => (
         <>
+          {heading && (
+            <input
+              ref={nameInput}
+              class='composer-heading'
+              data-follow-keyboard
+              value={name}
+              maxLength={80}
+              placeholder={heading}
+              onInput={event => {
+                setName(event.currentTarget.value)
+                writeLocal(`draft-title:${draftKey}`, event.currentTarget.value || null)
+              }}
+              onFocus={() => setIsEmoji(false)}
+            />
+          )}
           <textarea
             ref={input}
             data-follow-keyboard
             value={value}
-            rows={4}
+            rows={heading ? 7 : 4}
             maxLength={maxLength}
             placeholder={placeholder}
             onInput={event => change(event.currentTarget.value)}
@@ -134,7 +160,7 @@ function Composer({
             )}
             <button
               class='button button-main'
-              disabled={!value.trim() || isSending}
+              disabled={!isReady || isSending}
               onClick={() => send(close)}
             >
               {isSending ? '发送中' : '发送'}

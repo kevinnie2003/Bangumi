@@ -52,7 +52,7 @@ export interface SlimSubject {
   nameCN: string
   type: SubjectType
   images?: Images
-  info: string
+  info?: string
   rating: Rating
   nsfw?: boolean
   metaTags?: string[]
@@ -107,7 +107,7 @@ export interface SlimMono {
   id: number
   name: string
   nameCN: string
-  info: string
+  info?: string
   images?: Images
   comment: number
 }
@@ -182,6 +182,7 @@ export interface Index extends SlimIndex {
   desc: string
   replies: number
   collects: number
+  collectedAt?: number
 }
 
 export interface IndexRelated {
@@ -207,6 +208,8 @@ export interface Group extends SlimGroup {
   topics: number
   creator?: User
   createdAt: number
+  /** 本人的成员信息, 未加入时没有 */
+  membership?: { joinedAt: number }
 }
 
 export interface Topic {

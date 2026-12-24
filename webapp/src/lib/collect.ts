@@ -88,6 +88,13 @@ export function markUntil(id: number, marks: MarkedEpisode[], target: Episode) {
   return ids.length ? markEpisodes(id, ids, 2) : Promise.resolve()
 }
 
+/** 已放送的本篇全部标为看过 */
+export async function completeEpisodes(id: number) {
+  const marks = peek<MarkedEpisode[]>(marksKey(id)) || (await fetchMarkedEpisodes(id))
+  const last = marks.filter(({ episode }) => episode.type === 0 && isAired(episode)).pop()
+  if (last) await markUntil(id, marks, last.episode)
+}
+
 /** 下一个要看的本篇 */
 export const nextEpisode = (marks?: MarkedEpisode[]) =>
   marks?.find(({ episode, status }) => episode.type === 0 && status !== 2 && status !== 3)?.episode

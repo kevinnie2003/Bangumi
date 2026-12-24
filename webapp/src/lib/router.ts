@@ -1,6 +1,8 @@
 /** 页面栈 */
 import { signal } from '@preact/signals'
+import { settings } from './settings'
 import { readLocal, writeLocal } from './store'
+import type { UserListKind } from './community'
 import type { TopicKind } from './types'
 
 /** 各页面的参数 */
@@ -35,6 +37,34 @@ export interface Routes {
   Index: { id: number; title?: string }
   Notices: undefined
   Settings: undefined
+  Browse: { type?: number; tag?: string }
+  Tags: undefined
+  Blogs: undefined
+  Recommend: undefined
+  Series: undefined
+  News: undefined
+  Yearbook: undefined
+  Wiki: undefined
+  Revisions: { id: number; title: string }
+  Wall: undefined
+  Words: { source: 'mine' } | { source: 'subject'; id: number; title: string }
+  Backup: undefined
+  More: undefined
+  Pilgrimage: { id: number; title: string }
+  Collects: { id: number; title: string }
+  Messages: undefined
+  Chat: { id: string; name: string }
+  Dollars: undefined
+  Bookmarks: undefined
+  Groups: undefined
+  Members: { name: string; title: string }
+  UserList: { kind: UserListKind; username: string }
+  Blocks: undefined
+  Jumps: undefined
+  SubjectLayout: undefined
+  MenuLayout: undefined
+  Tinygrail: undefined
+  TinygrailChara: { id: number; title: string }
 }
 
 export type RouteName = keyof Routes
@@ -56,7 +86,12 @@ export type TabKey = (typeof TAB_KEYS)[number]
 
 export const stack = signal<Route[]>([])
 
-export const tab = signal<TabKey>('home')
+export const tab = signal<TabKey>(initialTab())
+
+function initialTab(): TabKey {
+  const { initialTab: key } = settings.value
+  return (TAB_KEYS as readonly string[]).includes(key) ? (key as TabKey) : 'home'
+}
 
 interface Snapshot {
   tab: TabKey

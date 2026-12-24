@@ -8,9 +8,12 @@ import {
   fetchSubjectTopics
 } from '../lib/api'
 import { COLLECTION_TYPES, statusLabel, titleOf } from '../lib/format'
-import { peek, useInfinite, type InfiniteResult } from '../lib/query'
+import { createTopic } from '../lib/community'
+import { invalidate, peek, useInfinite, type InfiniteResult } from '../lib/query'
+import { push } from '../lib/router'
 import type { SubjectComment, SubjectHome } from '../lib/types'
-import { Empty, Header, List, Status } from '../ui/common'
+import { Empty, Header, IconButton, List, Status } from '../ui/common'
+import { compose } from '../ui/composer'
 import { BlogItem, CommentItem, MonoItem, TopicItem } from '../ui/items'
 import { react } from '../ui/likes'
 import { Pager } from '../ui/pager'
@@ -155,9 +158,24 @@ export function Staff({ id, title }: Props) {
 
 export function Topics({ id, title }: Props) {
   const query = useInfinite(`topics|${id}`, offset => fetchSubjectTopics(id, offset))
+  const post = () =>
+    compose({
+      title: `讨论 ${title}`,
+      heading: '标题',
+      placeholder: '内容',
+      draftKey: `subject|${id}`,
+      onSubmit: async (content, topicTitle) => {
+        const topicId = await createTopic({ kind: 'subject', id }, topicTitle, content)
+        invalidate(`topics|${id}`)
+        push('Topic', { kind: 'subject', id: topicId, title: topicTitle })
+      }
+    })
   return (
     <div class='screen'>
-      <Header title={<span>讨论 · {title}</span>} />
+      <Header
+        title={<span>讨论 · {title}</span>}
+        right={<IconButton name='pencil' label='发新帖' size={22} onClick={post} />}
+      />
       <InfiniteList query={query}>
         {topic => <TopicItem key={topic.id} topic={topic} hasAvatar />}
       </InfiniteList>

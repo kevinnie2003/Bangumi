@@ -1,7 +1,14 @@
 /** 超展开 */
 import { memo } from 'preact/compat'
 import { useState } from 'preact/hooks'
-import { fetchGroupTopics, fetchRakuen, type GroupTopicMode, type RakuenType } from '../lib/api'
+import {
+  fetchGroupTopics,
+  fetchHotTopics,
+  fetchRakuen,
+  type GroupTopicMode,
+  type RakuenType
+} from '../lib/api'
+import { isGroupBlocked, isTextBlocked, isUserBlocked, nameOf } from '../lib/blocks'
 import { decode, timeAgo, titleOf } from '../lib/format'
 import { useInfinite, useQuery } from '../lib/query'
 import { push } from '../lib/router'
@@ -15,26 +22,40 @@ import { Pager } from '../ui/pager'
 import { Scroll } from '../ui/scroll'
 import { InfiniteList } from './subject-lists'
 
-const TABS: { label: string; type: RakuenType }[] = [
+const TABS: { label: string; type: RakuenType | 'hot' }[] = [
   { label: '全部', type: 'all' },
   { label: '小组', type: 'group' },
   { label: '条目', type: 'subject' },
   { label: '章节', type: 'episode' },
   { label: '角色', type: 'character' },
-  { label: '人物', type: 'person' }
+  { label: '人物', type: 'person' },
+  { label: '热门', type: 'hot' }
 ]
 
 export function Rakuen() {
   return (
     <>
       <LogoHeader
-        left={<IconButton name='search' label='搜索' onClick={() => push('Search', {})} />}
-        right={<IconButton name='mail' label='电波提醒' onClick={() => push('Notices')} />}
+        left={<IconButton name='mail' label='电波提醒' onClick={() => push('Notices')} />}
+        right={
+          <IconButton
+            name='bookmark-outline'
+            label='帖子收藏与历史'
+            onClick={() => push('Bookmarks')}
+          />
+        }
       />
       <Pager tabs={TABS.map(tab => tab.label)} initial={1}>
-        {index =>
-          TABS[index].type === 'group' ? <Groups /> : <RakuenList type={TABS[index].type} />
-        }
+        {index => {
+          const { type } = TABS[index]
+          return type === 'group' ? (
+            <Groups />
+          ) : type === 'hot' ? (
+            <HotTopics />
+          ) : (
+            <RakuenList type={type} />
+          )
+        }}
       </Pager>
     </>
   )
@@ -78,6 +99,15 @@ function MyTopics({ mode }: { mode: GroupTopicMode }) {
   const query = useInfinite<Topic>(`my-topics|${mode}`, offset => fetchGroupTopics(mode, offset), {
     ttl: 60 * 1000
   })
+  return (
+    <InfiniteList query={query}>
+      {(topic: Topic) => <TopicItem key={topic.id} topic={topic} hasAvatar />}
+    </InfiniteList>
+  )
+}
+
+function HotTopics() {
+  const query = useInfinite<Topic>('hot-topics', fetchHotTopics, { ttl: 10 * 60 * 1000 })
   return (
     <InfiniteList query={query}>
       {(topic: Topic) => <TopicItem key={topic.id} topic={topic} hasAvatar />}
@@ -139,7 +169,7 @@ function describe(item: RakuenItem) {
         image: creator?.avatar.medium,
         notes: [
           group ? decode(group.title) : subject && titleOf(subject),
-          creator && decode(creator.nickname)
+          creator && nameOf(creator)
         ]
       }
   }
@@ -147,9 +177,12 @@ function describe(item: RakuenItem) {
 
 const Row = memo(({ item }: { item: RakuenItem }) => {
   const { id, title, count, image, notes } = describe(item)
+  const isBlocked =
+    isUserBlocked(item.creator) || isGroupBlocked(item.group?.name) || isTextBlocked(title)
   const kind = KINDS[item.type]
   const visit = visitOf(kind, id)
   const added = visit ? count - visit.replies : 0
+  if (isBlocked) return null
   return (
     <div class='item' data-visited={!!visit} onClick={() => push('Topic', { kind, id, title })}>
       <Avatar src={image} />

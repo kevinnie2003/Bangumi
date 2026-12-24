@@ -27,6 +27,7 @@
           settings.theme === 'dark' ||
           (settings.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+        document.documentElement.dataset.black = settings.isPureBlack !== false
       } catch (e) {}
     </script>
   </head>

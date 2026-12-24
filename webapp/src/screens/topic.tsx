@@ -2,10 +2,13 @@
 import { memo } from 'preact/compat'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fetchThread, submitReply, type LikeKind, type ReplyTarget } from '../lib/api'
+import { isTextBlocked, isUserBlocked, nameOf, toggleUserBlock } from '../lib/blocks'
+import { isBookmarked, toggleBookmark } from '../lib/bookmarks'
 import { decode, formatDate, timeAgo } from '../lib/format'
 import { mutate, useQuery } from '../lib/query'
 import { push } from '../lib/router'
 import { me } from '../lib/session'
+import { settings } from '../lib/settings'
 import type { Reaction, Reply, ReplyBase, Thread, TopicKind } from '../lib/types'
 import { recordVisit, visitOf } from '../lib/visits'
 import { BBCode, toPlain } from '../ui/bbcode'
@@ -13,10 +16,12 @@ import { Collapsible, Header, IconButton, List, Reactions, Status } from '../ui/
 import { compose } from '../ui/composer'
 import { Icon } from '../ui/icon'
 import { Avatar, Cover } from '../ui/image'
-import { openSubject, openUser } from '../ui/items'
+import { openSubject, openUser, UserAge } from '../ui/items'
 import { react } from '../ui/likes'
-import { showMenu, toast, toastError } from '../ui/overlay'
+import { showMenu, toast } from '../ui/overlay'
 import { Scroll } from '../ui/scroll'
+import { copy, share } from '../ui/share'
+import { isForeign, showTranslation } from '../ui/translate'
 import { useReady } from '../ui/stack'
 
 type Filter = 'all' | 'reversed' | 'author' | 'mine' | 'friends'
@@ -73,7 +78,7 @@ export function Topic({ kind, id, title, postId }: Props) {
   const [visit] = useState(() => visitOf(kind, id))
 
   useEffect(() => {
-    if (data) recordVisit(kind, id, countOf(data.replies))
+    if (data) recordVisit(kind, id, countOf(data.replies), decode(data.title))
   }, [data])
 
   const floors = useMemo(() => {
@@ -145,8 +150,15 @@ export function Topic({ kind, id, title, postId }: Props) {
     [kind, id]
   )
 
+  const url = `https://bgm.tv/${URLS[kind]}/${id}`
+  const isSaved = isBookmarked(kind, id)
+
+  const toggleSaved = () => {
+    const note = data?.parent ? decode(data.parent.title) : ''
+    toast(toggleBookmark({ kind, id, title: heading || '', note }) ? '已收藏' : '已取消收藏')
+  }
+
   const openMenu = () => {
-    const url = `https://bgm.tv/${URLS[kind]}/${id}`
     showMenu([
       ...FILTERS.map(item => ({
         label: item.label,
@@ -156,13 +168,14 @@ export function Topic({ kind, id, title, postId }: Props) {
           setFilter(item.value)
         }
       })),
-      {
-        label: '复制链接',
-        icon: 'link' as const,
-        onSelect: () => {
-          navigator.clipboard.writeText(url).then(() => toast('已复制'), toastError)
-        }
-      },
+      !!data?.content &&
+        isForeign(data.content) && {
+          label: '翻译',
+          icon: 'translate' as const,
+          onSelect: () => showTranslation(toPlain(data.content))
+        },
+      { label: '分享', icon: 'share' as const, onSelect: () => share(heading || '', url) },
+      { label: '复制链接', icon: 'link' as const, onSelect: () => copy(url) },
       {
         label: '在浏览器中打开',
         icon: 'external' as const,
@@ -171,7 +184,7 @@ export function Topic({ kind, id, title, postId }: Props) {
     ])
   }
 
-  const canLike = !!LIKE_KINDS[kind]
+  const canLike = !!LIKE_KINDS[kind] && settings.value.hasReactions
   const heading = data ? decode(data.title) : title
   const lastFloor = floors[floors.length - 1]
 
@@ -179,7 +192,16 @@ export function Topic({ kind, id, title, postId }: Props) {
     <div class='screen'>
       <Header
         title={<span>{heading}</span>}
-        right={<IconButton name='more' label='更多' onClick={openMenu} />}
+        right={
+          <>
+            <IconButton
+              name={isSaved ? 'bookmark' : 'bookmark-outline'}
+              label={isSaved ? '取消收藏' : '收藏'}
+              onClick={toggleSaved}
+            />
+            <IconButton name='more' label='更多' onClick={openMenu} />
+          </>
+        }
       />
       <Scroll scrollRef={scroller} onRefresh={query.refresh} class='topic'>
         <h2 class='topic-title'>
@@ -195,7 +217,7 @@ export function Topic({ kind, id, title, postId }: Props) {
               <div class='row gap topic-author' onClick={() => openUser(data.author)}>
                 <Avatar src={data.author.avatar.medium} size={38} />
                 <div class='grow'>
-                  <div class='bold clamp-1'>{decode(data.author.nickname)}</div>
+                  <div class='bold clamp-1'>{nameOf(data.author)}</div>
                   <div class='sub small clamp-1'>
                     {[
                       data.createdAt && formatDate(data.createdAt, true),
@@ -393,6 +415,38 @@ interface PostProps {
 function Post({ post, label, isNested, authorId, since, onReply, onLike }: PostProps) {
   const { id, creator, creatorID, createdAt, content, state, reactions } = post
   const isDeleted = state === 6 || state === 7
+  const [isRevealed, setIsRevealed] = useState(false)
+  const isBlocked = !isRevealed && (isUserBlocked(creator) || isTextBlocked(content))
+
+  const openMenu = () =>
+    showMenu(
+      [
+        { label: '回复', icon: 'reply', onSelect: onReply },
+        { label: '复制文字', icon: 'link', onSelect: () => copy(toPlain(content)) },
+        isForeign(content) && {
+          label: '翻译',
+          icon: 'translate',
+          onSelect: () => showTranslation(toPlain(content))
+        },
+        !!creator && {
+          label: `屏蔽 ${decode(creator.nickname)}`,
+          icon: 'block',
+          onSelect: () => {
+            toggleUserBlock({ username: creator.username, nickname: decode(creator.nickname) })
+            toast('已屏蔽, 可在设置中取消')
+          }
+        }
+      ],
+      label
+    )
+
+  if (isBlocked) {
+    return (
+      <button class='post post-blocked' data-post={id} onClick={() => setIsRevealed(true)}>
+        已屏蔽 {label}, 点按显示
+      </button>
+    )
+  }
   return (
     <div class='post' data-post={id}>
       <span onClick={() => openUser(creator)}>
@@ -401,7 +455,7 @@ function Post({ post, label, isNested, authorId, since, onReply, onLike }: PostP
       <div class='item-body'>
         <div class='row post-head'>
           <span class='bold small clamp-1' onClick={() => openUser(creator)}>
-            {creator ? decode(creator.nickname) : creatorID}
+            {creator ? nameOf(creator) : creatorID}
           </span>
           {creatorID === authorId && <span class='tag tag-main'>楼主</span>}
           {creator?.isFriend && <span class='tag'>好友</span>}
@@ -410,7 +464,8 @@ function Post({ post, label, isNested, authorId, since, onReply, onLike }: PostP
           )}
           <span class='grow' />
           <span class='sub small nowrap'>
-            {timeAgo(createdAt)} {label}
+            {timeAgo(createdAt)}
+            <UserAge joinedAt={creator?.joinedAt} /> {label}
           </span>
         </div>
         {isDeleted ? <p class='sub small'>内容已被删除</p> : <BBCode>{content}</BBCode>}
@@ -430,6 +485,9 @@ function Post({ post, label, isNested, authorId, since, onReply, onLike }: PostP
             )}
             <button aria-label={`回复 ${label}`} onClick={onReply}>
               <Icon name='reply' size={18} />
+            </button>
+            <button aria-label={`更多 ${label}`} onClick={openMenu}>
+              <Icon name='more' size={18} />
             </button>
           </div>
         )}

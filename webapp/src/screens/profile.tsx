@@ -10,7 +10,9 @@ import {
   titleOf,
   typeLabel
 } from '../lib/format'
-import { useInfinite, useQuery } from '../lib/query'
+import { blocks, remarks, setRemark, toggleUserBlock } from '../lib/blocks'
+import { setFriend, type UserListKind } from '../lib/community'
+import { invalidate, mutate, useInfinite, useQuery } from '../lib/query'
 import { openUrl, pop, push } from '../lib/router'
 import { me, session } from '../lib/session'
 import { setSetting, settings } from '../lib/settings'
@@ -19,10 +21,13 @@ import type { Collected, CollectionType, SubjectType, UserDetail } from '../lib/
 import { BBCode } from '../ui/bbcode'
 import { Empty, IconButton, List, Status, Title } from '../ui/common'
 import { Icon } from '../ui/icon'
-import { Avatar, Cover, sized, viewImage } from '../ui/image'
-import { Counts } from '../ui/items'
-import { showMenu } from '../ui/overlay'
+import { Avatar, columnWidth, Cover, sized, viewImage } from '../ui/image'
+import { Counts, UserAge } from '../ui/items'
+import { requireLogin } from '../ui/composer'
+import { confirm, openOverlay, Sheet, showMenu, toast, toastError } from '../ui/overlay'
 import { Scroll, TabContext } from '../ui/scroll'
+import { share } from '../ui/share'
+import { writeMessage } from './messages'
 
 interface Props {
   username?: string
@@ -251,7 +256,10 @@ function ProfileContent({
           <div class='profile-list'>
             {items ? (
               items.length ? (
-                <div class={settings.value.isGrid ? 'grid' : ''}>
+                <div
+                  class={settings.value.isGrid ? 'grid' : ''}
+                  style={{ '--columns': settings.value.gridColumns }}
+                >
                   <List
                     key={`${type}|${status}|${sort}|${tag}|${keyword}`}
                     items={items}
@@ -332,6 +340,83 @@ function TagPill({ tag, tags, isLoading, onLoad, onChange }: TagPillProps) {
   )
 }
 
+function openMenu(username: string, nickname: string, user?: UserDetail) {
+  const url = `https://bgm.tv/user/${username}`
+  const isBlocked = blocks.value.users.some(item => item.username === username)
+  const isFriend = !!user?.isFriend
+
+  const toggleFriend = async () => {
+    if (!requireLogin()) return
+    if (isFriend && !(await confirm(`与 ${nickname} 解除好友?`, '解除好友'))) return
+    try {
+      await setFriend(user!.id, !isFriend)
+      mutate<UserDetail>(`user|${username}`, value => ({ ...value, isFriend: !isFriend }))
+      invalidate(`friends|${me.value!.username}`)
+      toast(isFriend ? '已解除好友' : '已加为好友')
+    } catch (error) {
+      toastError(error)
+    }
+  }
+
+  showMenu(
+    [
+      user && {
+        label: isFriend ? '解除好友' : '加为好友',
+        icon: 'account',
+        onSelect: toggleFriend
+      },
+      user && {
+        label: '发短信',
+        icon: 'mail',
+        onSelect: () => writeMessage({ id: user.id, username, nickname })
+      },
+      { label: '设置备注', icon: 'pencil', onSelect: () => editRemark(username, nickname) },
+      {
+        label: isBlocked ? '取消屏蔽' : '屏蔽用户',
+        icon: 'block',
+        onSelect: () =>
+          toast(toggleUserBlock({ username, nickname }) ? '已屏蔽 TA 的内容' : '已取消屏蔽')
+      },
+      { label: '分享', icon: 'share', onSelect: () => share(nickname, url) },
+      {
+        label: '在浏览器中打开',
+        icon: 'external',
+        onSelect: () => window.open(url, '_blank', 'noopener')
+      }
+    ],
+    nickname
+  )
+}
+
+const editRemark = (username: string, nickname: string) =>
+  openOverlay(onClose => (
+    <Sheet title={`${nickname} 的备注`} onClose={onClose}>
+      {close => (
+        <form
+          class='sheet-body manage'
+          onSubmit={event => {
+            event.preventDefault()
+            const { value } = event.currentTarget.elements.namedItem('remark') as HTMLInputElement
+            setRemark(username, value.trim())
+            close()
+          }}
+        >
+          <input
+            class='field'
+            name='remark'
+            data-follow-keyboard
+            maxLength={20}
+            placeholder='留空为清除'
+            defaultValue={remarks.value[username] || ''}
+          />
+          <button class='button button-main button-wide' type='submit'>
+            保存
+          </button>
+        </form>
+      )}
+    </Sheet>
+  ))
+
 interface HeroProps {
   username: string
   nickname: string
@@ -341,9 +426,15 @@ interface HeroProps {
 }
 
 function Hero({ username, nickname, avatar, user, isTab }: HeroProps) {
-  const links = [
+  const list = (kind: UserListKind) => () => push('UserList', { kind, username })
+  const links: { label: string; count?: number; open: () => void }[] = [
     { label: '时间线', open: () => push('UserTimeline', { username, nickname }) },
-    { label: '好友', open: () => push('Friends', { username }) }
+    { label: '好友', count: user?.stats.friend, open: () => push('Friends', { username }) },
+    { label: '小组', count: user?.stats.group, open: list('groups') },
+    { label: '日志', count: user?.stats.blog, open: list('blogs') },
+    { label: '目录', count: user?.stats.index.create, open: list('indexes') },
+    { label: '角色', open: list('characters') },
+    { label: '人物', open: list('persons') }
   ]
   return (
     <div class='profile-hero'>
@@ -354,7 +445,7 @@ function Hero({ username, nickname, avatar, user, isTab }: HeroProps) {
       )}
       <div class='row profile-bar'>
         {isTab ? (
-          <IconButton name='mail' label='电波提醒' onClick={() => push('Notices')} />
+          <IconButton name='mail' label='短信' onClick={() => push('Messages')} />
         ) : (
           <IconButton name='back' label='返回' onClick={pop} />
         )}
@@ -362,11 +453,7 @@ function Hero({ username, nickname, avatar, user, isTab }: HeroProps) {
         {isTab ? (
           <IconButton name='settings' label='设置' onClick={() => push('Settings')} />
         ) : (
-          <IconButton
-            name='external'
-            label='在浏览器中打开'
-            onClick={() => window.open(`https://bgm.tv/user/${username}`, '_blank', 'noopener')}
-          />
+          <IconButton name='more' label='更多' onClick={() => openMenu(username, nickname, user)} />
         )}
       </div>
       <button
@@ -378,15 +465,15 @@ function Hero({ username, nickname, avatar, user, isTab }: HeroProps) {
       </button>
       <strong class='profile-name'>
         {nickname} <span>@{username}</span>
+        {remarks.value[username] && <span> · {remarks.value[username]}</span>}
       </strong>
       {user && (
         <>
           {user.sign && <p class='profile-sign clamp-2'>{decode(user.sign)}</p>}
-          <div class='row gap profile-links'>
-            {links.map(({ label, open }) => (
+          <div class='hscroll profile-links'>
+            {links.map(({ label, count, open }) => (
               <button key={label} class='pill' onClick={open}>
-                {label}
-                {label === '好友' && user.stats.friend ? ` ${user.stats.friend}` : ''}
+                {label} {count || ''}
               </button>
             ))}
           </div>
@@ -409,11 +496,13 @@ function About({ user }: { user: UserDetail }) {
       <Counts
         items={[
           ['收藏', total.reduce((sum, value) => sum + value, 0)],
-          ['日志', user.stats.blog],
-          ['目录', user.stats.index.create]
+          ['看过', user.stats.subject[2]?.[2] || 0]
         ]}
       />
-      <p class='sub small'>{user.joinedAt ? `${formatDate(user.joinedAt)} 加入` : ''}</p>
+      <p class='sub small'>
+        {user.joinedAt ? `${formatDate(user.joinedAt)} 加入` : ''}
+        <UserAge joinedAt={user.joinedAt} />
+      </p>
       {user.networkServices.length > 0 && (
         <div class='tags center-items'>
           {user.networkServices.map(({ title, account, color, url }) => (
@@ -453,7 +542,14 @@ const CollectedItem = ({ item }: { item: Collected }) => {
             .filter(Boolean)
             .join(' / ')}
         </p>
-        {comment && <p class='small clamp-3 collected-comment'>{decode(comment)}</p>}
+        {comment && settings.value.commentLines > 0 && (
+          <p
+            class='small clamp-3 collected-comment'
+            style={{ WebkitLineClamp: settings.value.commentLines }}
+          >
+            {decode(comment)}
+          </p>
+        )}
         <div class='item-foot'>
           {rate > 0 && <span class='tag tag-main'>★ {rate}</span>}
           <span class='nowrap'>{formatDate(updatedAt)}</span>
@@ -472,7 +568,11 @@ const GridItem = ({ item: { subject, rate } }: { item: Collected }) => (
       push('Subject', { id: subject.id, title: titleOf(subject), cover: subject.cover })
     }
   >
-    <Cover src={subject.cover} width={82} ratio={subject.type === 3 ? 1 : 1.4} />
+    <Cover
+      src={subject.cover}
+      width={columnWidth(settings.value.gridColumns)}
+      ratio={subject.type === 3 ? 1 : 1.4}
+    />
     <span class='clamp-2'>{titleOf(subject)}</span>
     {rate > 0 && <span class='main small'>★ {rate}</span>}
   </button>

@@ -1,14 +1,19 @@
 /** 目录 */
 import { episodeLabel, fetchIndex, fetchIndexes, fetchIndexRelated } from '../lib/api'
 import { decode, formatDate, titleOf } from '../lib/format'
-import { useInfinite, useQuery } from '../lib/query'
+import { nameOf } from '../lib/blocks'
+import { setCollected } from '../lib/community'
+import { mutate, useInfinite, useQuery } from '../lib/query'
 import { push } from '../lib/router'
-import type { IndexRelated, SlimIndex } from '../lib/types'
+import type { Index as IndexData, IndexRelated, SlimIndex } from '../lib/types'
 import { BBCode } from '../ui/bbcode'
-import { Collapsible, Header } from '../ui/common'
+import { Collapsible, Header, IconButton } from '../ui/common'
+import { requireLogin } from '../ui/composer'
 import { Avatar } from '../ui/image'
 import { IndexItem, MonoItem, openUser, SubjectItem } from '../ui/items'
+import { toast, toastError } from '../ui/overlay'
 import { Pager } from '../ui/pager'
+import { share } from '../ui/share'
 import { InfiniteList } from './subject-lists'
 
 export const Indexes = () => (
@@ -33,9 +38,46 @@ export function Index({ id, title }: { id: number; title?: string }) {
     fetchIndexRelated(id, offset)
   )
   const { data } = index
+  const heading = data ? decode(data.title) : title || ''
+  const isCollected = !!data?.collectedAt
+
+  const toggleCollected = async () => {
+    if (!requireLogin()) return
+    const apply = (isOn: boolean) =>
+      mutate<IndexData>(`index|${id}`, value => ({
+        ...value,
+        collectedAt: isOn ? Math.floor(Date.now() / 1000) : undefined
+      }))
+    apply(!isCollected)
+    try {
+      await setCollected(`indices/${id}`, !isCollected)
+      toast(isCollected ? '已取消收藏' : '已收藏')
+    } catch (error) {
+      apply(isCollected)
+      toastError(error)
+    }
+  }
+
   return (
     <div class='screen'>
-      <Header title={<span>{data ? decode(data.title) : title}</span>} />
+      <Header
+        title={<span>{heading}</span>}
+        right={
+          <>
+            <IconButton
+              name={isCollected ? 'heart' : 'heart-outline'}
+              label={isCollected ? '取消收藏' : '收藏'}
+              onClick={toggleCollected}
+            />
+            <IconButton
+              name='share'
+              label='分享'
+              size={22}
+              onClick={() => share(heading, `https://bgm.tv/index/${id}`)}
+            />
+          </>
+        }
+      />
       <InfiniteList
         query={related}
         header={
@@ -45,8 +87,8 @@ export function Index({ id, title }: { id: number; title?: string }) {
               <div class='row gap' onClick={() => openUser(data.user)}>
                 <Avatar src={data.user?.avatar.medium} size={30} />
                 <span class='sub small'>
-                  {data.user && decode(data.user.nickname)} · {data.total} 项 · {data.collects}{' '}
-                  人收藏 · {formatDate(data.updatedAt)} 更新
+                  {data.user && nameOf(data.user)} · {data.total} 项 · {data.collects} 人收藏 ·{' '}
+                  {formatDate(data.updatedAt)} 更新
                 </span>
               </div>
               {data.desc && (

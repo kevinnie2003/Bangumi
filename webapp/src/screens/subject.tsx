@@ -1,4 +1,5 @@
 /** 条目 */
+import { Fragment, type VNode } from 'preact'
 import { useCallback, useMemo, useRef, useState } from 'preact/hooks'
 import { fetchEpisodes, fetchSubject, fetchSubjectComments, type MarkedEpisode } from '../lib/api'
 import {
@@ -21,7 +22,7 @@ import {
 import { mutate, useInfinite, useQuery } from '../lib/query'
 import { openUrl, push } from '../lib/router'
 import { me } from '../lib/session'
-import { settings } from '../lib/settings'
+import { settings, subjectBlocks, type SubjectBlock } from '../lib/settings'
 import type { Interest, Subject as SubjectData, SubjectComment, SubjectHome } from '../lib/types'
 import { BBCode } from '../ui/bbcode'
 import {
@@ -41,9 +42,14 @@ import { Cover, sized } from '../ui/image'
 import { BlogItem, CommentItem, IndexItem, MonoCard, SubjectCard, TopicItem } from '../ui/items'
 import { react } from '../ui/likes'
 import { manage } from '../ui/manage'
-import { showMenu, toast, toastError } from '../ui/overlay'
+import { showMenu, toastError } from '../ui/overlay'
+import { LinkPills } from '../ui/links'
 import { Scroll } from '../ui/scroll'
+import { copy, share } from '../ui/share'
+import { isForeign, showTranslation } from '../ui/translate'
 import { useReady } from '../ui/stack'
+
+import { FriendSection, PilgrimageSection, PreviewSection, showIndexMenu } from './subject-extras'
 
 const homeKey = (id: number) => `subject|${id}`
 const commentsKey = (id: number) => `comments|${id}|0`
@@ -87,23 +93,41 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
             onClick={() =>
               showMenu([
                 {
-                  label: '讨论版',
-                  icon: 'message',
-                  onSelect: () => push('Topics', { id, title: name })
+                  label: '谁在收藏',
+                  icon: 'group',
+                  onSelect: () => push('Collects', { id, title: name })
+                },
+                { label: '加入目录', icon: 'folder', onSelect: () => showIndexMenu(id) },
+                {
+                  label: '吐槽词云',
+                  icon: 'cloud',
+                  onSelect: () => push('Words', { source: 'subject', id, title: name })
                 },
                 {
-                  label: '全部吐槽',
-                  icon: 'list',
-                  onSelect: () => push('Comments', { id, title: name })
+                  label: '修订记录',
+                  icon: 'history',
+                  onSelect: () => push('Revisions', { id, title: name })
+                },
+                {
+                  label: '编辑条目',
+                  icon: 'wiki',
+                  onSelect: () =>
+                    window.open(`https://bgm.tv/subject/${id}/edit_detail`, '_blank', 'noopener')
+                },
+                {
+                  label: '调整版块',
+                  icon: 'sort',
+                  onSelect: () => push('SubjectLayout')
+                },
+                {
+                  label: '分享',
+                  icon: 'share',
+                  onSelect: () => share(name, `https://bgm.tv/subject/${id}`)
                 },
                 {
                   label: '复制链接',
                   icon: 'link',
-                  onSelect: () => {
-                    navigator.clipboard
-                      .writeText(`https://bgm.tv/subject/${id}`)
-                      .then(() => toast('已复制'), toastError)
-                  }
+                  onSelect: () => copy(`https://bgm.tv/subject/${id}`)
                 },
                 {
                   label: '在浏览器中打开',
@@ -156,12 +180,14 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
               subject={subject}
               onClick={openManage}
             />
-            <p class='sub small'>
-              {COLLECTION_TYPES.map(
-                type =>
-                  `${compact(subject.collection[type] || 0)}${statusLabel(type, subject.type)}`
-              ).join(' / ')}
-            </p>
+            {settings.value.hasCollectCount && (
+              <p class='sub small' onClick={() => push('Collects', { id, title: name })}>
+                {COLLECTION_TYPES.map(
+                  type =>
+                    `${compact(subject.collection[type] || 0)}${statusLabel(type, subject.type)}`
+                ).join(' / ')}
+              </p>
+            )}
           </div>
         )}
         {data && isReady ? (
@@ -222,14 +248,11 @@ function Body({
 }) {
   const { subject, characters, staff, relations, recs, reviews, topics, indexes } = data
   const title = titleOf(subject)
-  return (
-    <Progressive>
-      {interest?.comment && (
-        <div class='my-comment'>
-          <BBCode>{interest.comment}</BBCode>
-        </div>
-      )}
-      {subject.tags.length > 0 && (
+  const isEpisodic = subject.type === 2 || subject.type === 6 || subject.type === 3
+
+  const blocks: Record<SubjectBlock, () => VNode | false | null | undefined> = {
+    tags: () =>
+      subject.tags.length > 0 && (
         <Section title='标签'>
           <Collapsible height={92}>
             <div class='tags'>
@@ -238,7 +261,7 @@ function Body({
                   key={tag.name}
                   class='tag'
                   data-active={interest?.tags.includes(tag.name)}
-                  onClick={() => push('Rank', { type: subject.type, sort: 'rank', tag: tag.name })}
+                  onClick={() => push('Browse', { type: subject.type, tag: tag.name })}
                 >
                   {decode(tag.name)} <small>{tag.count}</small>
                 </button>
@@ -246,22 +269,42 @@ function Body({
             </div>
           </Collapsible>
         </Section>
-      )}
-      {(subject.type === 2 || subject.type === 6 || subject.type === 3) && (
+      ),
+    links: () => (
+      <Section title='播放与跳转'>
+        <div class='hscroll'>
+          <LinkPills target={subject} />
+        </div>
+      </Section>
+    ),
+    episodes: () =>
+      isEpisodic ? (
         <EpisodeSection id={id} data={data} interest={interest} />
-      )}
-      {subject.type === 1 && interest && (
-        <BookSection id={id} subject={subject} interest={interest} />
-      )}
-      {subject.summary && (
-        <Section title='简介'>
+      ) : (
+        subject.type === 1 &&
+        !!interest && <BookSection id={id} subject={subject} interest={interest} />
+      ),
+    summary: () =>
+      !!subject.summary && (
+        <Section
+          title='简介'
+          extra={
+            isForeign(subject.summary) && (
+              <button class='pill' onClick={() => showTranslation(subject.summary)}>
+                <Icon name='translate' size={16} /> 翻译
+              </button>
+            )
+          }
+        >
           <div class='text'>
             <Collapsible>
               <BBCode>{subject.summary}</BBCode>
             </Collapsible>
           </div>
         </Section>
-      )}
+      ),
+    previews: () => <PreviewSection subject={subject} />,
+    infobox: () => (
       <Section title='详情'>
         <div class='text'>
           <Collapsible height={150}>
@@ -269,10 +312,12 @@ function Body({
           </Collapsible>
         </div>
       </Section>
-      {subject.rating.total > 0 && !settings.value.isScoreHidden && (
-        <RatingSection subject={subject} />
-      )}
-      {characters.length > 0 && (
+    ),
+    rating: () =>
+      subject.rating.total > 0 &&
+      !settings.value.isScoreHidden && <RatingSection subject={subject} />,
+    characters: () =>
+      characters.length > 0 && (
         <Section title='角色' onMore={() => push('Characters', { id, title })}>
           <div class='hscroll'>
             {characters.slice(0, 14).map(({ character, casts }) => (
@@ -285,8 +330,9 @@ function Body({
             ))}
           </div>
         </Section>
-      )}
-      {staff.length > 0 && (
+      ),
+    staff: () =>
+      staff.length > 0 && (
         <Section title='制作人员' onMore={() => push('Staff', { id, title })}>
           <div class='hscroll'>
             {staff.slice(0, 14).map(({ staff: person, positions }) => (
@@ -299,8 +345,10 @@ function Body({
             ))}
           </div>
         </Section>
-      )}
-      {relations.length > 0 && (
+      ),
+    pilgrimage: () => subject.type === 2 && <PilgrimageSection id={id} title={title} />,
+    relations: () =>
+      relations.length > 0 && (
         <Section title='关联'>
           <div class='hscroll'>
             {relations.map(({ subject: item, relation }) => (
@@ -308,8 +356,9 @@ function Body({
             ))}
           </div>
         </Section>
-      )}
-      {recs.length > 0 && (
+      ),
+    recs: () =>
+      recs.length > 0 && (
         <Section title='猜你喜欢'>
           <div class='hscroll'>
             {recs.map(({ subject: item }) => (
@@ -317,36 +366,60 @@ function Body({
             ))}
           </div>
         </Section>
-      )}
-      {indexes.length > 0 && (
+      ),
+    indexes: () =>
+      indexes.length > 0 && (
         <Section title='收录目录'>
           {indexes.map(index => (
             <IndexItem key={index.id} index={index} />
           ))}
         </Section>
-      )}
-      {reviews.length > 0 && (
+      ),
+    friends: () => !!me.value && <FriendSection id={id} title={title} type={subject.type} />,
+    reviews: () =>
+      reviews.length > 0 && (
         <Section title='评论' onMore={() => push('Reviews', { id, title })}>
           {reviews.map(({ user, entry }) => (
             <BlogItem key={entry.id} blog={entry} user={user} />
           ))}
         </Section>
-      )}
-      {topics.length > 0 && (
+      ),
+    topics: () =>
+      topics.length > 0 && (
         <Section title='讨论版' onMore={() => push('Topics', { id, title })}>
           {topics.map(topic => (
             <TopicItem key={topic.id} topic={topic} />
           ))}
         </Section>
-      )}
-      <CommentSection id={id} data={data} />
+      ),
+    comments: () => <CommentSection id={id} data={data} />
+  }
+  const shown = subjectBlocks.value.filter(key => !settings.value.subjectHidden.includes(key))
+
+  return (
+    <Progressive>
+      {[
+        interest?.comment ? (
+          <div key='mine' class='my-comment'>
+            <BBCode>{interest.comment}</BBCode>
+          </div>
+        ) : null,
+        ...shown.map(key => <Fragment key={key}>{blocks[key]()}</Fragment>)
+      ]}
     </Progressive>
   )
 }
 
+const isAlias = ({ key }: SubjectData['infobox'][number]) => key === '中文名' || key === '别名'
+
+const orderInfo = (items: SubjectData['infobox']) =>
+  settings.value.isAliasFirst
+    ? [...items.filter(isAlias), ...items.filter(item => !isAlias(item))]
+    : items
+
 export const Infobox = ({ items }: { items: SubjectData['infobox'] }) => (
   <dl class='infobox'>
-    {items.map(({ key, values }) => {
+    {orderInfo(items).map(({ key, values }) => {
       const text = values.filter(({ v }) => v).map(({ k, v }) => (k ? `${k} ${v}` : v))
       return (
         text.length > 0 && (

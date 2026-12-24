@@ -52,7 +52,7 @@ const subjectHome = id => ({
     eps: 12,
     volumes: 0,
     infobox: [{ key: '中文名', values: [{ v: NAMES[id] }] }],
-    summary: '简介第一行\n'.repeat(12),
+    summary: id === 41 ? 'これはゲームです' : '简介第一行\n'.repeat(12),
     tags: [{ name: '科幻', count: 9 }]
   },
   episodes,
@@ -76,15 +76,21 @@ const reply = (id, content, creator = OTHER, replies = []) => ({
   replies
 })
 
+const group = { id: 1, name: 'test', title: '测试小组', icon: avatar, members: 1 }
+
 export const TOPIC_ID = 500
 
 export function createUpstream() {
   const state = {
     /** 写请求 */
     writes: [],
+    /** next.bgm.tv 的读取地址 */
+    reads: [],
     marks: new Map(),
     replies: Array.from({ length: 30 }, (_, index) => reply(600 + index, `回复内容${index + 2}`)),
     isWriteFailing: false,
+    /** 最后一话尚未放送 */
+    isAiring: false,
     /** api.bgm.tv 无响应 */
     isStalled: false
   }
@@ -119,6 +125,11 @@ export function createUpstream() {
   function api({ method, url, headers, body }) {
     const { pathname, searchParams } = url
     const isAuthed = headers.authorization === 'Bearer TOKEN'
+    // MyMemory
+    if (pathname === '/get') {
+      const translatedText = `译文: ${searchParams.get('q')}`
+      return { json: { responseStatus: 200, responseData: { translatedText } } }
+    }
     if (pathname === '/v0/me') return isAuthed ? { json: USER } : { status: 401 }
     if (method !== 'GET') {
       state.writes.push({ method, path: pathname, body: JSON.parse(body) })
@@ -130,7 +141,13 @@ export function createUpstream() {
       return { status: 204 }
     }
     if (/\/collections\/\d+\/episodes$/.test(pathname)) {
-      const data = episodes.map(episode => ({ episode, type: state.marks.get(episode.id) || 0 }))
+      const data = episodes.map((episode, index) => ({
+        episode: {
+          ...episode,
+          ...(state.isAiring && index === episodes.length - 1 && { airdate: '2099-01-01' })
+        },
+        type: state.marks.get(episode.id) || 0
+      }))
       return { json: page(data) }
     }
     const single = pathname.match(/\/collections\/(\d+)$/)
@@ -148,12 +165,31 @@ export function createUpstream() {
 
   function next({ url }) {
     const path = url.pathname.replace('/p1', '')
+    state.reads.push(url.href)
+    if (path === '/subjects') return page([slim(12)])
+    if (path === '/wiki/recent/subjects') return [{ id: 11, createdAt: now }]
+    if (path === '/groups' || path === '/users/smoke/groups') return page([group])
+    if (path === '/groups/test') {
+      return {
+        ...group,
+        cat: 1,
+        description: '小组简介',
+        createdAt: now,
+        creator: OTHER,
+        topics: 1
+      }
+    }
+    if (path === '/groups/test/topics') return next({ url: new URL('/p1/rakuen/topics', url) })
     const subject = path.match(/^\/subjects\/(\d+)(\/\w+)?$/)
     if (subject) {
       if (subject[2] === '/home') return subjectHome(Number(subject[1]))
       if (subject[2] === '/episodes') return page(episodes)
       if (subject[2] === '/comments') return page(subjectHome(11).comments)
-      return slim(Number(subject[1]))
+      if (subject[2] === '/collects') {
+        const interest = { id: 1, type: 2, rate: 7, comment: '', tags: [], updatedAt: now }
+        return page([{ user: OTHER, interest }])
+      }
+      return subject[2] ? page([]) : slim(Number(subject[1]))
     }
     if (/\/collections\/subjects$/.test(path)) {
       const type = Number(url.searchParams.get('subjectType'))
@@ -164,7 +200,6 @@ export function createUpstream() {
       )
     }
     if (path === '/rakuen/topics' || path === '/groups/-/topics') {
-      const group = { id: 1, name: 'test', title: '测试小组', icon: avatar, members: 1 }
       return page(
         Array.from({ length: 40 }, (_, index) => ({
           type: 'group',
@@ -188,7 +223,7 @@ export function createUpstream() {
         createdAt: now - HOUR,
         updatedAt: now,
         replyCount: 30,
-        group: { id: 1, name: 'test', title: '测试小组', icon: avatar, members: 1 },
+        group,
         replies: [reply(599, '[b]主楼内容[/b]'), ...state.replies]
       }
     }
@@ -214,9 +249,15 @@ export function createUpstream() {
     }
     if (path === '/trending/subjects') return page([{ subject: slim(11), count: 5 }])
     if (path === '/search/subjects') return page([slim(12)])
-    if (path === '/users/smoke') {
+    if (path === '/users/smoke/indexes') {
+      return page([
+        { id: 3, title: '我的目录', total: 1, user: USER, createdAt: now, updatedAt: now }
+      ])
+    }
+    const user = [USER, OTHER].find(({ username }) => path === `/users/${username}`)
+    if (user) {
       return {
-        ...USER,
+        ...user,
         joinedAt: now,
         bio: '',
         site: '',
@@ -242,8 +283,43 @@ export function createUpstream() {
   const redirect = (Location, headers = []) =>
     new Response(null, { status: 302, headers: [['Location', Location], ...headers] })
 
+  const field = (name, value) => `<input type="hidden" name="${name}" value="${value}">`
+
+  /** 登录后才能查看的网页 */
+  const PAGES = {
+    '/group/test': `<div id="groupJoinAction"><a href="/group/test/join?gh=HASH">加入</a></div>`,
+    '/group/test/new_topic': `<form action="/group/test/new_topic" method="post">
+      ${field('formhash', 'HASH')}<input name="title"><textarea name="content"></textarea>
+      <input type="submit" name="submit" value="发布"></form>`,
+    '/pm/inbox.chii': `<a class="pm-conversation-item pm_new" href="/pm/conversation/7.chii">
+      <span class="avatarNeue" style="background-image:url('${IMAGE}')"></span>
+      <span class="pm-conversation-name">路人</span>
+      <small class="pm-conversation-date">2小时前</small>
+      <div class="pm-conversation-desc">短信标题 / 内容</div></a>`,
+    '/pm/conversation/7.chii': `<div class="pm-chat-title"><strong><a class="l" href="/user/other">路人</a></strong></div>
+      <div class="pm-message-list"><div class="pm-thread-label">短信标题</div>
+      <div class="pm-message"><div class="pm-message-body">对方的短信<script>throw 1</script>
+        <b onclick="throw 1">粗体</b></div><div class="pm-message-info"><small>10:00 / del</small></div></div>
+      <div class="pm-message pm-message-self"><div class="pm-message-body">自己的短信</div></div></div>
+      <form action="/pm/create.chii" method="post">${field('formhash', 'HASH')}${field(
+      'related',
+      '7'
+    )}
+      <textarea name="msg_body"></textarea></form>`,
+    '/pm/compose/2.chii': `<form action="/pm/create.chii" method="post">${field('formhash', 'HASH')}
+      ${field(
+        'msg_receivers',
+        'other'
+      )}<input name="msg_title"><textarea name="msg_body"></textarea></form>`,
+    '/dollars': `<div id="chatList"><ul><li id="chat_1"><div class="icon"><img class="avatar" src="${IMAGE}"><p>路人</p></div>
+      <div class="content" style="background: #EF5350"><p>聊天内容</p></div></li></ul></div>`
+  }
+
   function web({ method, url, headers, body }) {
     const isAuthed = /chii_auth=AUTH/.test(headers.get('cookie') || '')
+    if (method === 'GET' && PAGES[url.pathname]) {
+      return html(isAuthed ? PAGES[url.pathname] : '<div class="guest"></div>')
+    }
     switch (`${method} ${url.pathname}`) {
       case 'GET /settings':
         return html(isAuthed ? formhash('HASH') : '', [['Set-Cookie', 'chii_sid=S1; path=/']])
@@ -269,7 +345,7 @@ export function createUpstream() {
         return Response.json({ notify_count: 0 })
       default:
     }
-    if (method === 'POST' || url.pathname === '/like') {
+    if (method === 'POST' || /^\/(like|connect)(\/|$)|\/join$/.test(url.pathname)) {
       state.writes.push({
         method,
         path: url.pathname,
@@ -280,6 +356,8 @@ export function createUpstream() {
       if (/\/new_reply$/.test(url.pathname)) {
         state.replies.push(reply(900, new URLSearchParams(body).get('content'), USER))
       }
+      if (url.pathname === '/group/test/new_topic')
+        return redirect(`${HOST}/group/topic/${TOPIC_ID}`)
       return Response.json({ status: 'ok' })
     }
     return html('')

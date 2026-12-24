@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { memo } from 'preact/compat'
 import { useCallback } from 'preact/hooks'
 import { episodeLabel, fetchTimeline, fetchUserTimeline, submitSay } from '../lib/api'
+import { isTextBlocked, isUserBlocked, nameOf } from '../lib/blocks'
 import { dayLabel, decode, statusLabel, timeAgo, titleOf } from '../lib/format'
 import { invalidate, mutate, useInfinite } from '../lib/query'
 import { push } from '../lib/router'
@@ -150,13 +151,16 @@ function TimelineList({ cat, mode, username, user }: TimelineListProps) {
         return (
           <div key={item.id}>
             {isNewDay && <div class='day'>{day}</div>}
-            <TimelineRow item={item} fallbackUser={user} onLike={handleLike} />
+            {!isHidden(item) && <TimelineRow item={item} fallbackUser={user} onLike={handleLike} />}
           </div>
         )
       }}
     </InfiniteList>
   )
 }
+
+const isHidden = ({ user, memo: data }: TimelineItem) =>
+  isUserBlocked(user) || isTextBlocked(data.status?.tsukkomi)
 
 /** 吐槽与收藏短评可以贴贴 */
 function likeTarget(item: TimelineItem, key: string) {
@@ -396,8 +400,7 @@ export const TimelineRow = memo(({ item, fallbackUser, onLike }: TimelineRowProp
       )}
       <div class='item-body'>
         <p>
-          {user && <b>{decode(user.nickname)}</b>} {verb && <span class='sub'>{verb}</span>}{' '}
-          {content}
+          {user && <b>{nameOf(user)}</b>} {verb && <span class='sub'>{verb}</span>} {content}
         </p>
         {!!rate && <Stars score={rate} />}
         {comment && <BBCode class={isSay ? '' : 'timeline-comment'}>{comment}</BBCode>}

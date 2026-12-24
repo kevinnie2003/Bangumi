@@ -10,10 +10,18 @@ import {
   titleOf,
   typeLabel
 } from '../lib/format'
+import {
+  isGroupBlocked,
+  isSubjectHidden,
+  isTextBlocked,
+  isUserBlocked,
+  nameOf
+} from '../lib/blocks'
 import { push } from '../lib/router'
 import { settings } from '../lib/settings'
 import type {
   SlimBlog,
+  SlimGroup,
   SlimIndex,
   SlimMono,
   SlimSubject,
@@ -51,24 +59,25 @@ export const SubjectItem = memo(
     subject: SlimSubject
     note?: ComponentChildren
     before?: ComponentChildren
-  }) => (
-    <div class='item item-subject' onClick={() => openSubject(subject)}>
-      {before}
-      <Cover src={subject.images?.common} width={84} ratio={coverRatio(subject.type)} />
-      <div class='item-body'>
-        <Title item={subject} class='clamp-2' />
-        <p class='small clamp-3 item-info'>{decode(subject.info)}</p>
-        <div class='item-foot'>
-          <Score {...subject.rating} />
-          <span class='grow' />
-          {note}
-          {subject.interest && (
-            <span class='tag tag-main'>{statusLabel(subject.interest.type, subject.type)}</span>
-          )}
+  }) =>
+    isSubjectHidden(subject) ? null : (
+      <div class='item item-subject' onClick={() => openSubject(subject)}>
+        {before}
+        <Cover src={subject.images?.common} width={84} ratio={coverRatio(subject.type)} />
+        <div class='item-body'>
+          <Title item={subject} class='clamp-2' />
+          <p class='small clamp-3 item-info'>{decode(subject.info || '')}</p>
+          <div class='item-foot'>
+            <Score {...subject.rating} />
+            <span class='grow' />
+            {note}
+            {subject.interest && (
+              <span class='tag tag-main'>{statusLabel(subject.interest.type, subject.type)}</span>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  )
+    )
 )
 
 /** 横向列表中的封面 */
@@ -80,18 +89,19 @@ export const SubjectCard = ({
   subject: SlimSubject
   note?: ComponentChildren
   width?: number
-}) => (
-  <button class='card-item' style={{ width }} onClick={() => openSubject(subject)}>
-    <Cover src={subject.images?.common} width={width} ratio={coverRatio(subject.type)} />
-    <span class='title clamp-2'>{titleOf(subject)}</span>
-    <span class='sub'>
-      {note ??
-        (subject.rating.score > 0 && !settings.value.isScoreHidden
-          ? subject.rating.score.toFixed(1)
-          : typeLabel(subject.type))}
-    </span>
-  </button>
-)
+}) =>
+  isSubjectHidden(subject) ? null : (
+    <button class='card-item' style={{ width }} onClick={() => openSubject(subject)}>
+      <Cover src={subject.images?.common} width={width} ratio={coverRatio(subject.type)} />
+      <span class='title clamp-2'>{titleOf(subject)}</span>
+      <span class='sub'>
+        {note ??
+          (subject.rating.score > 0 && !settings.value.isScoreHidden
+            ? subject.rating.score.toFixed(1)
+            : typeLabel(subject.type))}
+      </span>
+    </button>
+  )
 
 export const openMono = (kind: 'character' | 'person', mono: SlimMono) =>
   push('Mono', { kind, id: mono.id, title: titleOf(mono), cover: mono.images?.large })
@@ -137,6 +147,7 @@ export const MonoItem = ({
 export const TopicItem = memo(({ topic, hasAvatar }: { topic: Topic; hasAvatar?: boolean }) => {
   const { id, title, creator, replyCount, updatedAt, createdAt, group, subject } = topic
   const kind = subject || !group ? 'subject' : 'group'
+  if (isUserBlocked(creator) || isGroupBlocked(group?.name) || isTextBlocked(title)) return null
   return (
     <div
       class='item'
@@ -154,7 +165,7 @@ export const TopicItem = memo(({ topic, hasAvatar }: { topic: Topic; hasAvatar?:
             timeAgo(updatedAt || createdAt),
             group && decode(group.title),
             subject && titleOf(subject),
-            creator && decode(creator.nickname)
+            creator && nameOf(creator)
           ]
             .filter(Boolean)
             .join(' / ')}
@@ -164,24 +175,28 @@ export const TopicItem = memo(({ topic, hasAvatar }: { topic: Topic; hasAvatar?:
   )
 })
 
-export const BlogItem = ({ blog, user }: { blog: SlimBlog; user?: User }) => (
-  <div
-    class='item'
-    onClick={() => push('Topic', { kind: 'blog', id: blog.id, title: decode(blog.title) })}
-  >
-    {user && <Avatar src={user.avatar.medium} />}
-    <div class='item-body'>
-      <span class='title'>
-        {decode(blog.title)}
-        {blog.replies > 0 && <span class='replies'> +{blog.replies}</span>}
-      </span>
-      <p class='sub small'>
-        {[formatDate(blog.createdAt), user && decode(user.nickname)].filter(Boolean).join(' / ')}
-      </p>
-      <p class='small clamp-3'>{toPlain(blog.summary)}</p>
+/** 站点生成摘要时保留的图片文件名 */
+const PHOTO_NAME = /\b[\da-f]{2}\/[\da-f]{2}\/\d+_\w+\.\w+/g
+
+export const BlogItem = ({ blog, user }: { blog: SlimBlog; user?: User }) =>
+  isUserBlocked(user) || isTextBlocked(blog.title) ? null : (
+    <div
+      class='item'
+      onClick={() => push('Topic', { kind: 'blog', id: blog.id, title: decode(blog.title) })}
+    >
+      {user && <Avatar src={user.avatar.medium} />}
+      <div class='item-body'>
+        <span class='title'>
+          {decode(blog.title)}
+          {blog.replies > 0 && <span class='replies'> +{blog.replies}</span>}
+        </span>
+        <p class='sub small'>
+          {[formatDate(blog.createdAt), user && nameOf(user)].filter(Boolean).join(' / ')}
+        </p>
+        <p class='small clamp-3'>{toPlain(blog.summary).replace(PHOTO_NAME, '')}</p>
+      </div>
     </div>
-  </div>
-)
+  )
 
 export const IndexItem = ({ index }: { index: SlimIndex }) => (
   <div class='item' onClick={() => push('Index', { id: index.id, title: decode(index.title) })}>
@@ -199,6 +214,39 @@ export const IndexItem = ({ index }: { index: SlimIndex }) => (
   </div>
 )
 
+/** 注册至今的年数 */
+export function UserAge({ joinedAt }: { joinedAt?: number }) {
+  if (!settings.value.hasUserAge || !joinedAt) return null
+  const years = (Date.now() / 1000 - joinedAt) / (365.25 * 24 * 60 * 60)
+  return <> · 站龄 {years < 1 ? '不到 1' : Math.floor(years)} 年</>
+}
+
+export const UserItem = ({ user, note }: { user: User; note?: ComponentChildren }) => (
+  <div class='item' onClick={() => openUser(user)}>
+    <Avatar src={user.avatar.medium} />
+    <div class='item-body'>
+      <span class='title'>
+        {nameOf(user)} <small>@{user.username}</small>
+      </span>
+      <p class='sub small clamp-1'>{note ?? decode(user.sign || '')}</p>
+    </div>
+  </div>
+)
+
+export const GroupItem = ({ group }: { group: SlimGroup }) => (
+  <div class='item' onClick={() => push('Group', { name: group.name, title: decode(group.title) })}>
+    <Avatar src={group.icon.large} size={48} />
+    <div class='item-body'>
+      <span class='title'>{decode(group.title)}</span>
+      <p class='sub small'>{group.members} 位成员</p>
+    </div>
+  </div>
+)
+
+/** 用斜杠分隔的吐槽按行显示 */
+const splitComment = (comment: string) =>
+  settings.value.isCommentSplit ? comment.replace(/\s*(?<![:/])[/／](?!\/)\s*/g, '\n') : comment
+
 interface CommentItemProps {
   item: SubjectComment
   subjectType: SubjectType
@@ -207,6 +255,7 @@ interface CommentItemProps {
 
 export const CommentItem = memo(({ item, subjectType, onLike }: CommentItemProps) => {
   const { user, type, rate, comment, updatedAt, reactions } = item
+  if (isUserBlocked(user) || isTextBlocked(comment)) return null
   return (
     <div class='item comment'>
       <span onClick={() => openUser(user)}>
@@ -215,18 +264,21 @@ export const CommentItem = memo(({ item, subjectType, onLike }: CommentItemProps
       <div class='item-body'>
         <div class='row gap'>
           <span class='bold small clamp-1' onClick={() => openUser(user)}>
-            {decode(user.nickname)}
+            {nameOf(user)}
           </span>
           {rate > 0 && <Stars score={rate} />}
           <span class='grow' />
-          <button class='comment-like' aria-label='贴贴' onClick={() => onLike(item)}>
-            <Icon name='heart-outline' size={16} />
-          </button>
+          {settings.value.hasReactions && (
+            <button class='comment-like' aria-label='贴贴' onClick={() => onLike(item)}>
+              <Icon name='heart-outline' size={16} />
+            </button>
+          )}
         </div>
-        <BBCode>{comment}</BBCode>
+        <BBCode>{splitComment(comment)}</BBCode>
         <Reactions list={reactions} userId={me.value?.id} onSelect={value => onLike(item, value)} />
         <span class='sub small'>
           {statusLabel(type, subjectType)} · {timeAgo(updatedAt)}
+          <UserAge joinedAt={user.joinedAt} />
         </span>
       </div>
     </div>

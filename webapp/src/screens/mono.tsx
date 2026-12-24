@@ -7,13 +7,18 @@ import {
   type MonoKind
 } from '../lib/api'
 import { titleOf } from '../lib/format'
-import { useQuery } from '../lib/query'
+import { setCollected } from '../lib/community'
+import { mutate, useQuery } from '../lib/query'
 import { push } from '../lib/router'
+import type { Mono as MonoData } from '../lib/types'
 import { BBCode } from '../ui/bbcode'
 import { Collapsible, Header, IconButton, Section, Status } from '../ui/common'
+import { requireLogin } from '../ui/composer'
 import { Cover } from '../ui/image'
 import { MonoCard, SubjectCard } from '../ui/items'
+import { showMenu, toast, toastError } from '../ui/overlay'
 import { Scroll } from '../ui/scroll'
+import { share } from '../ui/share'
 import { useReady } from '../ui/stack'
 import { Infobox } from './subject'
 
@@ -32,12 +37,56 @@ export function Mono({ kind, id, title, cover }: Props) {
   const { data } = mono
   const name = data ? titleOf(data) : title || ''
   const openTopic = () => push('Topic', { kind, id, title: name })
+  const url = `https://bgm.tv/${kind}/${id}`
+  const isCollected = !!data?.collectedAt
+
+  const toggleCollected = async () => {
+    if (!requireLogin()) return
+    const apply = (isOn: boolean) =>
+      mutate<MonoData>(`mono|${kind}|${id}`, value => ({
+        ...value,
+        collectedAt: isOn ? Math.floor(Date.now() / 1000) : undefined
+      }))
+    apply(!isCollected)
+    try {
+      await setCollected(`${kind}s/${id}`, !isCollected)
+      toast(isCollected ? '已取消收藏' : '已收藏')
+    } catch (error) {
+      apply(isCollected)
+      toastError(error)
+    }
+  }
+
+  const openMenu = () =>
+    showMenu([
+      { label: '讨论', icon: 'message', onSelect: openTopic },
+      kind === 'character' && {
+        label: '小圣杯',
+        icon: 'coin',
+        onSelect: () => push('TinygrailChara', { id, title: name })
+      },
+      { label: '分享', icon: 'share', onSelect: () => share(name, url) },
+      {
+        label: '在浏览器中打开',
+        icon: 'external',
+        onSelect: () => window.open(url, '_blank', 'noopener')
+      }
+    ])
 
   return (
     <div class='screen'>
       <Header
         title={<span>{name}</span>}
-        right={<IconButton name='message' label='讨论' badge={data?.comment} onClick={openTopic} />}
+        right={
+          <>
+            <IconButton
+              name={isCollected ? 'heart' : 'heart-outline'}
+              label={isCollected ? '取消收藏' : '收藏'}
+              onClick={toggleCollected}
+            />
+            <IconButton name='more' label='更多' onClick={openMenu} />
+          </>
+        }
       />
       <Scroll onRefresh={mono.refresh}>
         <div class='mono-head'>

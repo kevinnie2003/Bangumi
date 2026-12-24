@@ -17,6 +17,10 @@ export function sized(url: string, width: number) {
   return `${host}/r/${size}${path}l${rest}`
 }
 
+/** 一行排列若干个封面时每个的宽度 */
+export const columnWidth = (columns: number) =>
+  Math.floor((Math.min(window.innerWidth, 640) - 32 - 10 * (columns - 1)) / columns)
+
 interface CoverProps {
   src?: string
   /** 显示宽度 */

@@ -108,6 +108,26 @@ export function useQuery<T>(
   }
 }
 
+/** 提前加载一组数据, 全部取得或失败后完成 */
+export async function prefetch<T, I>(
+  items: I[],
+  keyOf: (item: I) => string,
+  fetcher: (item: I) => Promise<T>,
+  ttl: number
+) {
+  const queue = [...items]
+  const work = async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+      const key = keyOf(item)
+      const entry = entryOf<T>(key)
+      const target = item
+      await restore(key, entry)
+      if (Date.now() - entry.state.value.time > ttl) await load(key, () => fetcher(target))
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, work))
+}
+
 /** 本地修改已缓存的数据 */
 export function mutate<T>(key: string, updater: (data: T) => T) {
   const entry = entryOf<T>(key)

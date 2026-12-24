@@ -505,7 +505,7 @@
 
 .discovery-menu {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--columns, 4), 1fr);
   gap: 14px 0;
   padding: 20px 12px 0;
 }
@@ -701,10 +701,9 @@ input[type='search']::-webkit-search-cancel-button {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px 0;
-  justify-items: center;
-  padding: 4px 8px;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 4px var(--wind);
 }
 
 .grid .state-more {
@@ -712,15 +711,15 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 .grid-item {
-  width: 82px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
   font-size: 11px;
   line-height: 1.35;
   text-align: left;
   content-visibility: auto;
-  contain-intrinsic-size: 82px 158px;
+  contain-intrinsic-size: auto 158px;
 }
 
 /* 超展开与帖子 */
@@ -979,4 +978,459 @@ input[type='search']::-webkit-search-cancel-button {
   padding: 22px calc(var(--wind) + 12px) 0;
   font-size: 13px;
   color: var(--sub);
+}
+
+/* 进度的紧凑与网格布局 */
+
+.card[data-compact='true'] {
+  padding-block: 10px;
+  border-bottom-width: 1px;
+  contain-intrinsic-size: auto 100px;
+}
+
+.card[data-compact='true'] .card-info {
+  display: none;
+}
+
+.card[data-compact='true'] .card-next,
+.card[data-compact='true'] .card-progress {
+  min-height: 38px;
+}
+
+.card-pin {
+  display: inline-block;
+  margin-right: 3px;
+  vertical-align: -2px;
+  color: var(--main);
+}
+
+.sheet-card {
+  padding-inline: 0;
+}
+
+.sheet-card .card {
+  padding-top: 4px;
+  border-bottom: 0;
+}
+
+.home-grid {
+  padding-top: 10px;
+}
+
+.grid-cover {
+  position: relative;
+  display: block;
+}
+
+.grid-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12px 6px 4px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  border-radius: 0 0 var(--cover-radius, 8px) var(--cover-radius, 8px);
+}
+
+.grid-pin {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: var(--main);
+}
+
+/* 条目页的附加版块 */
+
+.preview {
+  flex: none;
+  width: 168px;
+  font-size: 12px;
+  text-align: left;
+}
+
+.preview .cover {
+  height: 95px;
+  margin-bottom: 4px;
+}
+
+.friend {
+  width: 60px;
+  align-items: center;
+  text-align: center;
+}
+
+.pilgrimage-image {
+  flex: none;
+  width: 128px;
+}
+
+.pilgrimage-image .bbcode-image {
+  width: 128px;
+  height: 72px;
+  margin: 0;
+  object-fit: cover;
+}
+
+.state-note {
+  padding: 14px var(--wind);
+  text-align: center;
+}
+
+.state-note a {
+  padding: 0 3px;
+}
+
+.translation {
+  min-height: 120px;
+  max-height: 60vh;
+}
+
+/* 短信与聊天室 */
+
+.chat-label {
+  padding: 14px var(--wind) 6px;
+  text-align: center;
+}
+
+.chat-row {
+  display: flex;
+  gap: 10px;
+  padding: 7px var(--wind);
+}
+
+.chat-row > div {
+  min-width: 0;
+  max-width: 78%;
+}
+
+.chat-row[data-self='true'] {
+  flex-direction: row-reverse;
+}
+
+.chat-row[data-self='true'] > div {
+  text-align: right;
+}
+
+.chat-bubble {
+  width: fit-content;
+  margin: 2px 0;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: normal;
+  background: var(--level2);
+  border-radius: 4px 14px 14px;
+}
+
+.chat-row[data-self='true'] .chat-bubble {
+  margin-left: auto;
+  background: var(--main-light);
+  border-radius: 14px 4px 14px 14px;
+}
+
+.chat-bubble img {
+  max-width: 100%;
+}
+
+.dollar[style] {
+  color: #fff;
+}
+
+/* 帖子 */
+
+.post-blocked {
+  width: 100%;
+  font-size: 12px;
+  color: var(--sub);
+  text-align: left;
+}
+
+/* 筛选 */
+
+.filter {
+  padding-inline: 0;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  padding: 5px 0 5px var(--wind);
+}
+
+.filter-row > span {
+  flex: none;
+  width: 38px;
+}
+
+.filter-row .hscroll {
+  flex: 1;
+  gap: 8px;
+  padding: 0 var(--wind) 0 0;
+}
+
+.sheet-actions {
+  flex: none;
+  padding: 8px var(--wind) 0;
+}
+
+.sheet-actions .button {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.sheet-actions .grow {
+  flex: 1;
+}
+
+/* 发现页的扩展 */
+
+.tag-cloud {
+  padding: 12px var(--wind);
+}
+
+.tag-cloud .state-more {
+  width: 100%;
+}
+
+.recommend-reason {
+  margin: 0 var(--wind) 8px;
+}
+
+.series {
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.series > p {
+  padding: 0 var(--wind) 8px;
+}
+
+.card-item[data-dim='true'] .cover {
+  opacity: 0.45;
+}
+
+.yearbook {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0 var(--wind);
+}
+
+.yearbook button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--title);
+  background: var(--level2);
+  border-radius: 12px;
+}
+
+.yearbook small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--main);
+}
+
+.wiki-item {
+  min-height: 130px;
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.wall button {
+  overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 94px;
+}
+
+.wall .cover,
+.wall .cover::after {
+  border: 0;
+  border-radius: 0;
+}
+
+.wall .state-more {
+  grid-column: 1 / -1;
+}
+
+.wall-count {
+  padding: 12px 10px;
+}
+
+.words-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px var(--wind);
+}
+
+.cloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  padding: 24px var(--wind);
+}
+
+.cloud button {
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--title);
+}
+
+.cloud button[data-tone='1'] {
+  color: var(--main);
+}
+
+.cloud button[data-tone='2'] {
+  color: var(--primary);
+}
+
+.cloud button[data-tone='3'] {
+  color: var(--sub);
+}
+
+/* 小圣杯 */
+
+.chara-price {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  color: var(--title);
+}
+
+.fluctuation[data-sign='1'] {
+  color: #fff;
+  background: rgb(222, 58, 74);
+}
+
+.fluctuation[data-sign='-1'] {
+  color: #fff;
+  background: rgb(22, 140, 82);
+}
+
+.chara-head {
+  padding: 12px var(--wind);
+}
+
+.chara-current {
+  font-size: 22px;
+  color: var(--title);
+}
+
+.depth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  padding: 0 var(--wind);
+  font-size: 13px;
+}
+
+.price-line {
+  margin: 0;
+  padding: 0 var(--wind);
+}
+
+.price-plot {
+  position: relative;
+  height: 110px;
+  margin: 4px 0;
+  border-bottom: 1px solid var(--border);
+  touch-action: pan-y;
+}
+
+.price-line svg {
+  display: block;
+  width: 100%;
+  height: 110px;
+}
+
+.price-cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--sub);
+}
+
+.price-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--primary);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.price-line polyline {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* 设置 */
+
+.setting-note {
+  padding: 8px calc(var(--wind) + 12px) 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.setting-label {
+  padding-bottom: 8px;
+}
+
+.setting + .setting {
+  border-top: 0.5px solid var(--border);
+}
+
+.setting .icon-button {
+  margin: -8px -8px -8px 0;
+}
+
+.mover {
+  display: flex;
+}
+
+.mover button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 40px;
+  color: var(--sub);
+}
+
+.mover button:disabled {
+  opacity: 0.25;
+}
+
+.header-pill {
+  margin: 7px 6px;
+}
+
+.profile-links {
+  align-self: stretch;
+}
+
+.profile-links > :first-child {
+  margin-left: auto;
+}
+
+.profile-links > :last-child {
+  margin-right: auto;
 }
