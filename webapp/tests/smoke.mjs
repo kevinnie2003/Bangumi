@@ -165,6 +165,41 @@ await step('时光机: 头图处可以滚动, 可切换状态与游戏', async (
   await visible('.profile-list .item').filter({ hasText: '在玩游戏' }).waitFor()
 })
 
+await step('列表: 首屏直接显示, 滚动后不留空白', async () => {
+  await selectTab('超展开')
+  await visible('.item').nth(5).waitFor()
+  /** 屏幕内尚未渲染的项目数 */
+  const blanks = () =>
+    visible('.scroll')
+      .first()
+      .evaluate(async (scroller, height) => {
+        const count = () =>
+          [...scroller.querySelectorAll('.item')].filter(item => {
+            const { top, bottom } = item.getBoundingClientRect()
+            return bottom > 0 && top < height && item.innerText.trim() === ''
+          }).length
+        const frame = () => new Promise(requestAnimationFrame)
+        const first = count()
+        const scrolled = []
+        for (let index = 1; index <= 6; index++) {
+          scroller.scrollTo(0, index * 400)
+          await frame()
+          scrolled.push(count())
+        }
+        await frame()
+        await frame()
+        const settled = count()
+        const isScrolled = scroller.scrollTop > 800
+        scroller.scrollTo(0, 0)
+        return { first, scrolled, settled, isScrolled }
+      }, HEIGHT)
+  const result = await blanks()
+  console.log(`  空白项目: ${JSON.stringify(result)}`)
+  assert.equal(result.isScrolled, true, '列表太短')
+  assert.equal(result.first, 0)
+  assert.equal(result.settled, 0)
+})
+
 await step('时间胶囊、发现、每日放送、搜索', async () => {
   await selectTab('时间胶囊')
   await visible('.timeline-item').filter({ hasText: '一条吐槽' }).waitFor()
