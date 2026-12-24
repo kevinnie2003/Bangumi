@@ -4,6 +4,7 @@
 import './runtime/polyfills'
 import './runtime/network'
 import './runtime/viewport'
+import './runtime/ghost-click'
 import { AppRegistry } from 'react-native-web'
 import App from '../src/App'
 import { registerServiceWorker } from './runtime/service-worker'

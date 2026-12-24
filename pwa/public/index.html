@@ -52,6 +52,19 @@
       [role='tab'] [dir] {
         white-space: nowrap;
       }
+      /* Reanimated 在网页上把 animatedProps 写成同名属性, pointerEvents 需要由样式生效 */
+      [pointerevents='auto'][pointerevents] {
+        pointer-events: auto !important;
+      }
+      [pointerevents='none'][pointerevents] {
+        pointer-events: none !important;
+      }
+      [pointerevents='auto'][pointerevents] > * {
+        pointer-events: auto;
+      }
+      [pointerevents='none'][pointerevents] > * {
+        pointer-events: none;
+      }
       #root {
         position: absolute;
         inset: 0;

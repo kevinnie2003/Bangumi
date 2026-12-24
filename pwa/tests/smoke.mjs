@@ -77,6 +77,8 @@ globalThis.fetch = async (input, init = {}) => {
         return collections(headers, '冒烟在看条目')
       case 'GET /anime/list/smoke/collect':
         return collections(headers, '冒烟看过条目')
+      case 'GET /game/list/smoke/do':
+        return collections(headers, '冒烟在玩游戏')
       default:
         return html('')
     }
@@ -219,6 +221,39 @@ await step('登录后时光机直接显示收藏列表, 且可切换状态', asy
   await shot('collections')
 })
 
+await step('时光机可通过菜单切换到游戏, 点击菜单外部只关闭菜单', async () => {
+  /** 菜单选项, 与列表中的同名文字以可见层级区分 */
+  const option = text => page.getByText(text, { exact: true }).filter({ visible: true }).last()
+  const center = async locator => {
+    const { x, y, width, height } = await locator.boundingBox()
+    return [x + width / 2, y + height / 2]
+  }
+
+  // 类型按钮位于「想看」左侧
+  const [wishX, wishY] = await center(visible('想看'))
+  const openMenu = async () => {
+    await page.touchscreen.tap(wishX / 2, wishY)
+    await option('三次元').waitFor()
+    // 等待弹出动画结束
+    await page.waitForTimeout(600)
+  }
+
+  await openMenu()
+  const { width, height } = page.viewportSize()
+  await page.touchscreen.tap(width - 60, height - 160)
+  await option('三次元').waitFor({ state: 'detached' })
+  await page.waitForTimeout(400)
+  await visible('冒烟看过条目').waitFor()
+
+  await openMenu()
+  await page.touchscreen.tap(...(await center(option('游戏'))))
+  await page.waitForTimeout(600)
+  const [x, y] = await center(visible('在玩'))
+  await page.touchscreen.tap(x, y)
+  await visible('冒烟在玩游戏').waitFor()
+  await shot('menu-game')
+})
+
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {
   const authorized = () =>
     requests.some(item => item.url.host === 'api.bgm.tv' && /TOKEN/.test(item.headers.get('authorization')))
@@ -238,7 +273,7 @@ await step('登录后的请求携带 token 与 cookie, 且重启后保持登录'
     '重启后丢失 cookie'
   )
   await tapTab('时光机')
-  await visible('冒烟看过条目').waitFor()
+  await visible('冒烟在玩游戏').waitFor()
 })
 
 // Playwright 的 WebKit 不支持在离线状态下由 Service Worker 响应页面跳转
