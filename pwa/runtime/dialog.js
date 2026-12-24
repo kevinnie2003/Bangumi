@@ -35,7 +35,7 @@ const element = (tag, className, text) => {
   return node
 }
 
-function open({ title, message, buttons, input }) {
+function open({ title, message, buttons, input, dismissOnHide }) {
   if (!styleReady) {
     styleReady = true
     document.head.appendChild(element('style', '', STYLE))
@@ -61,17 +61,24 @@ function open({ title, message, buttons, input }) {
     }
     dialog.appendChild(body)
 
+    const close = () => {
+      document.removeEventListener('visibilitychange', handleVisibility)
+      mask.classList.remove('show')
+      setTimeout(() => {
+        mask.remove()
+        resolve()
+      }, 200)
+    }
+    const handleVisibility = () => document.hidden && close()
+    if (dismissOnHide) document.addEventListener('visibilitychange', handleVisibility)
+
     const actions = element('div', 'bgm-alert-actions')
     if (buttons.length > 2) actions.classList.add('column')
     buttons.forEach(button => {
       const node = element('button', button.style || '', button.text || '好')
       node.type = 'button'
       node.addEventListener('click', () => {
-        mask.classList.remove('show')
-        setTimeout(() => {
-          mask.remove()
-          resolve()
-        }, 200)
+        close()
         button.onPress?.(field ? field.value : undefined)
       })
       actions.appendChild(node)
@@ -93,8 +100,13 @@ const enqueue = options => {
 }
 
 export const Alert = {
-  alert(title, message, buttons) {
-    enqueue({ title, message, buttons: normalize(buttons) })
+  alert(title, message, buttons, options) {
+    enqueue({
+      title,
+      message,
+      buttons: normalize(buttons),
+      dismissOnHide: options?.dismissOnHide
+    })
   },
   prompt(title, message, callbackOrButtons, type, defaultValue) {
     const buttons =

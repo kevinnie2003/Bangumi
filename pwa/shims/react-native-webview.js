@@ -6,6 +6,7 @@
 import { useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native-web'
 import { FRAME_BRIDGE, fetchForFrame } from '../runtime/frame-bridge'
+import { openWebURL } from '../runtime/open-url'
 import { FRAME_PREFIX } from '../runtime/protocol'
 import { toProxyUrl } from '../runtime/network'
 
@@ -92,7 +93,7 @@ export function WebView({
             navigationType: 'click',
             isTopFrame: true
           }) ?? true
-        if (allowed) window.open(url, '_blank', 'noopener')
+        if (allowed) openWebURL(url)
       } else if (type === 'fetch' && uri) {
         const { source: frame } = event
         fetchForFrame(url, uri).then(result =>

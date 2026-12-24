@@ -6,6 +6,7 @@ import * as RNW from 'react-native-web'
 import { getAssetByID } from 'react-native-web/dist/modules/AssetRegistry'
 import { addKeyboardListener, isKeyboardVisible } from '../runtime/keyboard'
 import { Alert } from '../runtime/dialog'
+import { openAppURL, openWebURL } from '../runtime/open-url'
 import { shareFile } from '../runtime/share-file'
 import { getMemoryFile } from './expo-file-system/legacy'
 import { getImageSize, resolveSource } from './expo-image'
@@ -186,13 +187,7 @@ export const Linking = Object.assign(Object.create(RNWLinking), {
   openSettings: async () => {},
   async openURL(url) {
     const value = String(url)
-    // 自定义协议 (其他 App) 用当前窗口唤起, 网页用系统浏览器打开
-    if (/^https?:/i.test(value)) {
-      const opened = window.open(value, '_blank', 'noopener')
-      if (opened === null && !window.navigator.standalone) return
-      return
-    }
-    window.location.href = value
+    return /^https?:/i.test(value) ? openWebURL(value) : openAppURL(value)
   }
 })
 

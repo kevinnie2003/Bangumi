@@ -189,6 +189,16 @@ await context.addInitScript(() => {
     return focus.apply(this, args)
   }
 })
+// iOS 新窗口规则: 只放行点按事件内的 window.open
+await context.addInitScript(() => {
+  window.__opened = []
+  window.open = target => {
+    const allowed =
+      !!window.event?.isTrusted && /^(pointerup|touchend|click)$/.test(window.event.type)
+    window.__opened.push([allowed, String(target)])
+    return allowed ? {} : null
+  }
+})
 // 只允许访问本地服务器
 await context.route(
   address => !address.href.startsWith(url),
@@ -424,6 +434,31 @@ await step('条目页各区块只渲染一次, 评语按行数截断', async () 
 
   // 页面左上角的返回按钮
   await page.touchscreen.tap(22, 42)
+  await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
+})
+
+await step('延迟打开的网页被拦截时, 由用户确认后打开', async () => {
+  await navigate('push', 'Subject', { subjectId: '2' })
+  const title = visible('章节')
+  await title.waitFor()
+  await page.waitForTimeout(1500)
+
+  // 在线源头按钮位于标题右侧
+  const [, y] = await center(title)
+  await page.touchscreen.tap(page.viewportSize().width - 100, y)
+  const option = page.getByText('AGE动漫', { exact: true }).filter({ visible: true }).last()
+  await option.waitFor()
+  await page.waitForTimeout(600)
+  await page.touchscreen.tap(...(await center(option)))
+
+  const dialog = page.locator('.bgm-alert')
+  await dialog.getByText('打开网页', { exact: true }).waitFor()
+  await dialog.getByText('打开', { exact: true }).tap()
+  await dialog.waitFor({ state: 'detached' })
+  const opened = await page.evaluate(() => window.__opened.map(([allowed]) => allowed))
+  assert.deepEqual(opened, [false, true])
+
+  await navigate('goBack')
   await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
 })
 
