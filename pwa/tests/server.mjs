@@ -2,6 +2,7 @@
  * 本地测试服务器: 用 Node 直接运行 Worker, 静态资源取自 dist/
  *
  * node tests/server.mjs [port]
+ * DIST_DIR=../webapp/dist node tests/server.mjs [port]
  */
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
@@ -10,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const PWA_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DIST_DIR = path.join(PWA_DIR, 'dist')
+const DIST_DIR = path.resolve(process.env.DIST_DIR || path.join(PWA_DIR, 'dist'))
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
