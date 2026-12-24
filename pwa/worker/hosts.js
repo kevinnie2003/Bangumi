@@ -30,6 +30,17 @@ export const ALLOWED_HOSTS = [
   'nlark.com',
   'yuque.com',
 
+  // 业界资讯 (上游地址加密存放于 src/constants/model/news.ts)
+  'gcores.com',
+  'yimoe.cc',
+  'gamersky.com',
+
+  // AI 推荐
+  'bangrecs.net',
+
+  // Webhook 默认地址
+  'postman-echo.com',
+
   // 条目扩展数据
   'anitabi.cn',
   'anidb.net',

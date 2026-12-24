@@ -71,6 +71,19 @@ test('转发: 没有应用标记、域名不在白名单、地址不合法时拒
   assert.equal(calls.length, 0)
 })
 
+test('转发: 上游加密存放或点按后才请求的数据源在白名单内', async () => {
+  for (const host of [
+    'www.gcores.com',
+    'image.gcores.com',
+    'www.yimoe.cc',
+    'db2.gamersky.com',
+    'cf.bangrecs.net',
+    'postman-echo.com'
+  ]) {
+    assert.equal((await request(`/_proxy/https/${host}/`)).status, 200, host)
+  }
+})
+
 test('转发: EXTRA_HOSTS 追加白名单', async () => {
   const env = { EXTRA_HOSTS: 'dav.example.com, other.net' }
   assert.equal((await request('/_proxy/https/dav.example.com/', { env })).status, 200)
