@@ -1,6 +1,8 @@
 name = "bangumi-pwa"
 main = "worker/index.js"
 compatibility_date = "2026-01-01"
+# 保留在 Cloudflare 控制台中设置的变量 (如 EXTRA_HOSTS)
+keep_vars = true
 
 # 绑定自己的域名 (中国大陆访问需要), 去掉注释并改成自己的域名:
 # routes = [{ pattern = "bangumi.example.com", custom_domain = true }]

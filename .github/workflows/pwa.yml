@@ -1,0 +1,233 @@
+name: PWA
+
+# 定时合并上游 → 构建 → 测试 → 部署到 Cloudflare Workers
+# 任一环节失败时线上保持旧版本, 并开 issue 通知
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+  push:
+    branches: [master]
+    paths: ['pwa/**', '.github/workflows/pwa.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pwa
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/czy0729/Bangumi.git
+  UPSTREAM_BRANCH: master
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  EXPO_NO_TELEMETRY: '1'
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  # 会执行上游代码, 不接触任何密钥
+  build:
+    name: Merge, build and test
+    if: github.repository != 'czy0729/Bangumi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      skip: ${{ steps.deployed.outputs.cache-hit }}
+      base: ${{ steps.merge.outputs.base }}
+      upstream: ${{ steps.merge.outputs.upstream }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          set -euo pipefail
+          git fetch --no-tags "$UPSTREAM_URL" "$UPSTREAM_BRANCH"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "upstream=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          bash pwa/scripts/merge-upstream.sh "$(git rev-parse FETCH_HEAD)"
+
+      # 这一组提交已经部署过时跳过 (手动触发除外)
+      - name: Check whether already deployed
+        id: deployed
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: .pwa-deployed
+          key: pwa-deployed-${{ steps.merge.outputs.base }}-${{ steps.merge.outputs.upstream }}
+          lookup-only: true
+
+      - name: Set up Node
+        if: steps.deployed.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        if: steps.deployed.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+          yarn install --ignore-engines --ignore-scripts --network-timeout 600000
+          ./node_modules/.bin/patch-package
+          npm --prefix pwa run setup
+
+      - name: Build
+        if: steps.deployed.outputs.cache-hit != 'true'
+        run: npm --prefix pwa run build
+
+      - name: Unit tests
+        if: steps.deployed.outputs.cache-hit != 'true'
+        run: npm --prefix pwa run test:worker
+
+      - name: Install browsers
+        if: steps.deployed.outputs.cache-hit != 'true'
+        working-directory: pwa
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium webkit
+
+      - name: Smoke test (Chromium)
+        if: steps.deployed.outputs.cache-hit != 'true'
+        run: npm --prefix pwa run test:smoke
+
+      # Linux 版 WebKit 与 iOS Safari 并不完全相同, 失败只提示, 不阻止部署
+      - name: Smoke test (WebKit)
+        id: webkit
+        if: steps.deployed.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          BROWSER: webkit
+        run: npm --prefix pwa run test:smoke
+
+      - name: Report WebKit result
+        if: steps.webkit.outcome == 'failure'
+        run: echo "::warning::WebKit 冒烟测试未通过, 截图见构建产物 smoke-output"
+
+      - name: Upload smoke screenshots
+        if: always() && steps.deployed.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-output
+          path: pwa/tests/output
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload build
+        if: steps.deployed.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pwa-dist
+          path: pwa/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  # 只使用本仓库的部署配置与上一步的产物, 不执行上游代码
+  deploy:
+    name: Deploy
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.build.outputs.base }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download build
+        uses: actions/download-artifact@v5
+        with:
+          name: pwa-dist
+          path: pwa/dist
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: pwa
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::请先在仓库 Settings → Secrets and variables → Actions 中添加 CLOUDFLARE_API_TOKEN 与 CLOUDFLARE_ACCOUNT_ID"
+            exit 1
+          fi
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx wrangler deploy
+
+      # 默认令牌不能推送对 .github/workflows 的改动, 此时只部署不推送, 下次运行会重新合并
+      - name: Push merged branch
+        env:
+          UPSTREAM_SHA: ${{ needs.build.outputs.upstream }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags "$UPSTREAM_URL" "$UPSTREAM_SHA"
+          bash pwa/scripts/merge-upstream.sh "$UPSTREAM_SHA"
+          git push origin "HEAD:refs/heads/$BRANCH" ||
+            echo "::warning::已部署, 但合并结果未能推送到 $BRANCH, 可在仓库页面点 Sync fork 手动同步"
+
+      - name: Mark as deployed
+        run: |
+          echo "${{ needs.build.outputs.upstream }}" > .pwa-deployed
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Save deployed mark
+        uses: actions/cache/save@v4
+        with:
+          path: .pwa-deployed
+          key: pwa-deployed-${{ needs.build.outputs.base }}-${{ needs.build.outputs.upstream }}
+
+      - name: Save deployed mark for the merged commit
+        if: env.head != needs.build.outputs.base
+        uses: actions/cache/save@v4
+        with:
+          path: .pwa-deployed
+          key: pwa-deployed-${{ env.head }}-${{ needs.build.outputs.upstream }}
+
+  notify:
+    name: Notify
+    needs: [build, deploy]
+    if: always() && github.repository != 'czy0729/Bangumi' && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+
+    steps:
+      - name: Open or close the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          DEPLOYED: ${{ needs.deploy.result == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: PWA 自动同步失败
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/$GH_REPO" --jq .has_issues)" != 'true' ]; then
+            echo "::notice::仓库未开启 Issues, 失败时只有 GitHub 的运行失败邮件"
+            exit 0
+          fi
+          number="$(gh issue list --state open --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)"
+          if [ "$FAILED" = 'true' ] && [ -z "$number" ]; then
+            gh issue create --title "$TITLE" --body "合并、构建、测试或部署未通过, 线上仍是旧版本。日志: $RUN_URL"
+          elif [ "$DEPLOYED" = 'true' ] && [ -n "$number" ]; then
+            gh issue close "$number" --comment "已恢复: $RUN_URL"
+          fi
