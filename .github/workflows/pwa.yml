@@ -67,6 +67,8 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # 仓库不提交 yarn.lock, 关闭自动缓存
+          package-manager-cache: false
 
       - name: Install dependencies
         if: steps.deployed.outputs.cache-hit != 'true'
@@ -150,6 +152,8 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # 仓库不提交 yarn.lock, 关闭自动缓存
+          package-manager-cache: false
 
       - name: Download build
         uses: actions/download-artifact@v5
