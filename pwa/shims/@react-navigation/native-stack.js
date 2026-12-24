@@ -11,6 +11,8 @@ import {
   useNavigationBuilder
 } from '@react-navigation/native'
 import { StyleSheet } from 'react-native-web'
+import { holdKeyboard } from '../../runtime/keyboard'
+import { SceneBoundary } from '../../runtime/scene-boundary'
 
 const DURATION = 380
 const EASING = 'cubic-bezier(0.32, 0.72, 0, 1)'
@@ -24,6 +26,28 @@ const DIM = 0.12
 
 /** iOS 从主屏幕打开时没有浏览器返回, 用自绘手势; 其余环境接入浏览器历史 */
 const isIOSStandalone = () => window.navigator.standalone === true
+
+/** 打开后自动聚焦输入框的页面 */
+const AUTO_FOCUS_SCREENS = ['Search', 'RakuenSearch', 'TinygrailSearch']
+
+/** 页面代码按需加载, 需要在派发路由动作时就弹出键盘 */
+const KeyboardStackRouter = options => {
+  const router = StackRouter(options)
+  return {
+    ...router,
+    getStateForAction(state, action, config) {
+      const { name, params } = action.payload || {}
+      if (
+        (action.type === 'PUSH' || action.type === 'NAVIGATE') &&
+        AUTO_FOCUS_SCREENS.includes(name) &&
+        params?._autoFocus !== false
+      ) {
+        holdKeyboard()
+      }
+      return router.getStateForAction(state, action, config)
+    }
+  }
+}
 
 const last = list => list[list.length - 1]
 
@@ -175,9 +199,6 @@ function StackView({ state, navigation, descriptors }) {
       settledKey.current = null
       ;[upper, lower].forEach(resetNode)
       animations.forEach(item => item.cancel())
-      Object.keys(descriptorsRef.current).forEach(key => {
-        if (!descriptors[key] && key !== to.key) delete descriptorsRef.current[key]
-      })
       setSnapshot(current =>
         current.transition === transition ? { ...current, transition: null } : current
       )
@@ -210,6 +231,14 @@ function StackView({ state, navigation, descriptors }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transition])
 
+  // 离场动画结束后清理已关闭页面的描述
+  useEffect(() => {
+    if (transition) return
+    Object.keys(descriptorsRef.current).forEach(key => {
+      if (!routes.some(route => route.key === key)) delete descriptorsRef.current[key]
+    })
+  }, [transition, routes])
+
   // 首个页面没有转场, 直接视为就位
   useEffect(() => {
     emit('transitionEnd', top.key, false)
@@ -230,9 +259,7 @@ function StackView({ state, navigation, descriptors }) {
   const gestureContext = useRef(null)
   gestureContext.current = {
     enabled:
-      routes.length > 1 &&
-      !isAnimating &&
-      descriptors[top.key]?.options.gestureEnabled !== false,
+      routes.length > 1 && !isAnimating && descriptors[top.key]?.options.gestureEnabled !== false,
     top: top.key,
     previous: routes[routes.length - 2]?.key,
     animation: descriptors[top.key]?.options.animation,
@@ -345,6 +372,7 @@ function StackView({ state, navigation, descriptors }) {
     <div ref={containerRef} style={styles.container}>
       {scenes.map(route => {
         const descriptor = descriptors[route.key] || descriptorsRef.current[route.key]
+        if (!descriptor) return null
         const isVisible =
           route.key === top.key ||
           (isAnimating && (route.key === transition.from.key || route.key === transition.to.key))
@@ -363,7 +391,9 @@ function StackView({ state, navigation, descriptors }) {
               pointerEvents: isVisible && !isAnimating ? 'auto' : 'none'
             }}
           >
-            {descriptor.render()}
+            <SceneBoundary onBack={routes.length > 1 ? () => goBack() : undefined}>
+              {descriptor.render()}
+            </SceneBoundary>
             <div data-dim='' style={styles.dim} />
           </div>
         )
@@ -413,13 +443,16 @@ function NativeStackNavigator({
   screenOptions,
   ...rest
 }) {
-  const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder(StackRouter, {
-    id,
-    initialRouteName,
-    children,
-    screenListeners,
-    screenOptions
-  })
+  const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder(
+    KeyboardStackRouter,
+    {
+      id,
+      initialRouteName,
+      children,
+      screenListeners,
+      screenOptions
+    }
+  )
 
   return (
     <NavigationContent>

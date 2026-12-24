@@ -1,9 +1,10 @@
 /**
  * Text: 在 react-native-web 的基础上补齐 onTextLayout (按行给出文字与坐标),
- * 并对齐原生的排版: 横向排列时文字最宽不超过父级, 多行截断不受内边距影响
+ * 并对齐原生的排版: 横向排列时文字最宽不超过父级, 多行截断不受文字框高度影响, 行内文字只保留文字属性
  */
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useRef } from 'react'
 import { StyleSheet, Text as RNWText } from 'react-native-web'
+import TextAncestorContext from 'react-native-web/dist/exports/Text/TextAncestorContext'
 
 /** 逐字读取渲染位置, 按行归并 */
 export function measureLines(element) {
@@ -83,14 +84,44 @@ function MeasuredText({ ref, onTextLayout, ...props }) {
   return <BaseText {...props} ref={setRef} />
 }
 
-const hasPaddingBottom = style => {
-  const { padding, paddingVertical, paddingBottom } = StyleSheet.flatten(style) || {}
-  return !!(paddingBottom ?? paddingVertical ?? padding)
+/** 文字框是否可能高于截断后的内容 */
+const hasExtraHeight = style => {
+  const { padding, paddingVertical, paddingBottom, height, minHeight, flex, flexGrow } =
+    StyleSheet.flatten(style) || {}
+  return !!(
+    (paddingBottom ?? paddingVertical ?? padding) ||
+    height ||
+    minHeight ||
+    flex ||
+    flexGrow
+  )
+}
+
+/** iOS 的行内文字是富文本片段, 只有文字属性生效, 尺寸、边距、定位等都会被忽略 */
+const INLINE_STYLE =
+  /^(color|opacity|backgroundColor|font|letterSpacing|lineHeight|textDecoration|textShadow|textTransform|userSelect|cursor)/
+
+function getInlineStyle(style) {
+  const flattened = StyleSheet.flatten(style)
+  if (!flattened) return undefined
+  const result = {}
+  for (const key in flattened) {
+    if (INLINE_STYLE.test(key)) result[key] = flattened[key]
+  }
+  return result
 }
 
 function BaseText({ numberOfLines, children, style, ...props }) {
-  // -webkit-line-clamp 会在底部内边距里露出下一行, 截断放到不带内边距的内层
-  const inner = numberOfLines > 1 && hasPaddingBottom(style)
+  if (useContext(TextAncestorContext)) {
+    return (
+      <RNWText {...props} style={getInlineStyle(style)}>
+        {children}
+      </RNWText>
+    )
+  }
+
+  // -webkit-line-clamp 会在多出的高度里露出下一行, 截断放到高度由内容决定的内层
+  const inner = numberOfLines > 1 && hasExtraHeight(style)
   return (
     <RNWText
       {...props}

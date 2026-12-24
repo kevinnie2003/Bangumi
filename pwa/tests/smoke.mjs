@@ -32,7 +32,9 @@ const collections = (headers, name) =>
   /chii_auth=AUTH/.test(headers.get('cookie') || '')
     ? html(`<ul id="browserItemList" class="browserFull"><li id="item_1" class="item">
         <h3><a href="/subject/1" class="l">${name}</a></h3></li></ul><div id="columnSubjectBrowserB"></div>`)
-    : html('<div id="colunmNotice">抱歉，当前操作需要您 <a href="/login">登录</a> 后才能继续进行</div>')
+    : html(
+        '<div id="colunmNotice">抱歉，当前操作需要您 <a href="/login">登录</a> 后才能继续进行</div>'
+      )
 
 /** 模拟的上游: 实现密码登录与授权所需的接口, 其余返回空内容 */
 globalThis.fetch = async (input, init = {}) => {
@@ -45,7 +47,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.origin === HOST) {
     switch (`${method} ${url.pathname}`) {
       case 'GET /settings':
-        return html('', [['Set-Cookie', 'chii_sid=S1; expires=Fri, 01-Jan-2027 00:00:00 GMT; path=/']])
+        return html('', [
+          ['Set-Cookie', 'chii_sid=S1; expires=Fri, 01-Jan-2027 00:00:00 GMT; path=/']
+        ])
       case 'GET /login':
         return html(formhash('LOGIN'), [['Set-Cookie', 'chii_sec_id=SEC; path=/']])
       case 'GET /signup/captcha':
@@ -61,7 +65,10 @@ globalThis.fetch = async (input, init = {}) => {
       case 'GET /oauth/authorize':
         return html(formhash('OAUTH'))
       case 'POST /oauth/authorize':
-        return new Response(null, { status: 302, headers: { Location: `${HOST}/dev/app?code=CODE` } })
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `${HOST}/dev/app?code=CODE` }
+        })
       case 'POST /oauth/access_token':
         return json({
           access_token: 'TOKEN',
@@ -72,7 +79,10 @@ globalThis.fetch = async (input, init = {}) => {
           user_id: 1
         })
       case 'GET /anime/list/1/do':
-        return new Response(null, { status: 302, headers: { Location: `${HOST}/anime/list/smoke/do` } })
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `${HOST}/anime/list/smoke/do` }
+        })
       case 'GET /anime/list/smoke/do':
         return collections(headers, '冒烟在看条目')
       case 'GET /anime/list/smoke/collect':
@@ -86,10 +96,22 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.host === 'api.bgm.tv' && url.pathname === '/user/1') {
     // 用户信息晚于收藏统计返回, 列表会先以数字 ID 请求
     await new Promise(resolve => setTimeout(resolve, 400))
-    return json({ id: 1, username: 'smoke', nickname: '冒烟测试', avatar: {}, sign: '', usergroup: 10 })
+    return json({
+      id: 1,
+      username: 'smoke',
+      nickname: '冒烟测试',
+      avatar: {},
+      sign: '',
+      usergroup: 10
+    })
   }
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/1') {
-    return json({ status: { id: 2, type: 'collect', name: '看过' }, rating: 8, comment: '冒烟评语'.repeat(60), tag: [] })
+    return json({
+      status: { id: 2, type: 'collect', name: '看过' },
+      rating: 8,
+      comment: '冒烟评语'.repeat(60),
+      tag: []
+    })
   }
   return json({}, 404)
 }
@@ -102,16 +124,28 @@ const context = await browser.newContext({
   locale: 'zh-CN',
   timezoneId: 'Asia/Shanghai'
 })
-await context.addInitScript(() =>
-  Object.defineProperty(navigator, 'standalone', { value: true })
-)
+await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+// iOS 软键盘规则: 只有手势回调内的 focus() 会弹出键盘, 已弹出时可在输入框之间切换
+await context.addInitScript(() => {
+  const isField = element => /^(INPUT|TEXTAREA)$/.test(element?.tagName)
+  const { focus } = HTMLElement.prototype
+  window.__keyboard = false
+  HTMLElement.prototype.focus = function (...args) {
+    if (isField(this)) {
+      window.__keyboard =
+        /^(touch|pointer|mouse|click)/.test(window.event?.type || '') ||
+        (window.__keyboard && isField(document.activeElement))
+    }
+    return focus.apply(this, args)
+  }
+})
 // 只允许访问本地服务器
 await context.route(
   address => !address.href.startsWith(url),
   route => route.abort()
 )
 
-const page = await context.newPage()
+let page = await context.newPage()
 page.setDefaultTimeout(20000)
 const errors = []
 page.on('pageerror', error => errors.push(error.stack || error.message))
@@ -125,7 +159,9 @@ const step = async (name, run) => {
     await page.screenshot({ path: path.join(OUTPUT_DIR, 'failure.png') }).catch(() => {})
     const recent = requests.slice(-12).map(item => `${item.method} ${item.url.href}`)
     console.error(
-      `✘ ${name}\n${error.stack}\n页面异常:\n${errors.slice(0, 5).join('\n') || '无'}\n最近请求:\n${recent.join('\n')}`
+      `✘ ${name}\n${error.stack}\n页面异常:\n${
+        errors.slice(0, 5).join('\n') || '无'
+      }\n最近请求:\n${recent.join('\n')}`
     )
     process.exit(1)
   }
@@ -142,7 +178,39 @@ const tapTab = name => {
 
 /** 当前最上层页面中可见的文字 */
 const visible = text =>
-  page.locator('[data-scene]').last().getByText(text, { exact: true }).filter({ visible: true }).first()
+  page
+    .locator('[data-scene]')
+    .last()
+    .getByText(text, { exact: true })
+    .filter({ visible: true })
+    .first()
+
+/** 直接操作导航, 用于构造点按无法稳定复现的时序 */
+const navigate = (method, ...args) =>
+  page.evaluate(
+    ([method, args]) => {
+      if (!window.__navigation) {
+        const scene = document.querySelector('[data-scene]')
+        const stack = [scene[Object.keys(scene).find(key => key.startsWith('__reactFiber'))]]
+        while (stack.length && !window.__navigation) {
+          const fiber = stack.pop()
+          const { navigation } = fiber.memoizedProps || {}
+          if (navigation?.push) window.__navigation = navigation
+          if (fiber.sibling) stack.push(fiber.sibling)
+          if (fiber.child) stack.push(fiber.child)
+        }
+      }
+      window.__navigation[method](...args)
+    },
+    [method, args]
+  )
+
+/** 等待键盘弹出且焦点位于输入框 */
+const waitForKeyboard = placeholder =>
+  page.waitForFunction(
+    placeholder => window.__keyboard && document.activeElement?.placeholder === placeholder,
+    placeholder
+  )
 
 const center = async locator => {
   const { x, y, width, height } = await locator.boundingBox()
@@ -184,15 +252,21 @@ await step('图标与文字字体均可加载', async () => {
     )
   )
   assert.ok(fonts.length >= 5, `只注册了 ${fonts.length} 个字体`)
-  assert.deepEqual(fonts.filter(font => !font.ok), [])
+  assert.deepEqual(
+    fonts.filter(font => !font.ok),
+    []
+  )
 })
 
 await step('登录: 取得表单码与验证码图片', async () => {
   await visible('重新登录').tap()
   await visible('账号登录').tap()
-  await page.waitForSelector('img[src^="data:image/gif;base64,R0lGOD"], [style*="data:image/gif;base64,R0lGOD"]', {
-    state: 'attached'
-  })
+  await page.waitForSelector(
+    'img[src^="data:image/gif;base64,R0lGOD"], [style*="data:image/gif;base64,R0lGOD"]',
+    {
+      state: 'attached'
+    }
+  )
   await shot('login')
   const login = find('GET', '/login')
   assert.match(login.headers.get('cookie'), /chii_sid=S1/)
@@ -261,14 +335,20 @@ await step('时光机可通过菜单切换到游戏, 点击菜单外部只关闭
 await step('条目页各区块只渲染一次, 评语按行数截断', async () => {
   await page.touchscreen.tap(...(await center(visible('冒烟在玩游戏'))))
   await page.waitForSelector('[data-scene="Subject"]')
-  await page.getByText(/^(冒烟评语)+$/).filter({ visible: true }).first().waitFor()
+  await page
+    .getByText(/^(冒烟评语)+$/)
+    .filter({ visible: true })
+    .first()
+    .waitFor()
   await page.waitForTimeout(1000)
   await shot('subject')
 
   const { titles, duplicated, leaked } = await page.evaluate(() => {
     const scene = document.querySelector('[data-scene="Subject"]')
     const elements = [...scene.querySelectorAll('*')]
-    const titles = elements.filter(e => !e.children.length && e.textContent.trim() === '收藏').length
+    const titles = elements.filter(
+      e => !e.children.length && e.textContent.trim() === '收藏'
+    ).length
 
     // 同级重复的 React key 会使区块残留或重复
     const duplicated = []
@@ -297,9 +377,55 @@ await step('条目页各区块只渲染一次, 评语按行数截断', async () 
   await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
 })
 
+await step('返回动画未结束时打开其他页面', async () => {
+  for (const gap of [0, 200, 380]) {
+    await navigate('push', 'VIB', {})
+    await page.waitForSelector('[data-scene="VIB"]')
+    await page.waitForTimeout(700)
+    await navigate('goBack')
+    await page.waitForTimeout(gap)
+    await navigate('push', 'Versions', {})
+    await page.waitForTimeout(700)
+    assert.deepEqual(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('[data-scene]')].map(scene => scene.dataset.scene)
+      ),
+      ['HomeTab', 'Versions']
+    )
+    await navigate('goBack')
+    await page.waitForSelector('[data-scene="Versions"]', { state: 'detached' })
+  }
+})
+
+await step('点按搜索入口与回复栏后弹出键盘', async () => {
+  const { width, height } = page.viewportSize()
+  await tapTab('进度')
+  await page.waitForTimeout(1000)
+  await page.touchscreen.tap(width - 26, 42)
+  await page.waitForSelector('[data-scene="Search"]')
+  await page.waitForFunction(
+    () => window.__keyboard && document.activeElement?.closest('[data-scene="Search"]')
+  )
+  await shot('search')
+  await navigate('goBack')
+  await page.waitForSelector('[data-scene="Search"]', { state: 'detached' })
+
+  await navigate('push', 'Say', {})
+  await page.waitForSelector('[data-scene="Say"]')
+  await page.waitForTimeout(1000)
+  await page.touchscreen.tap(width / 2, height - 60)
+  await waitForKeyboard('新吐槽')
+  await shot('keyboard')
+  await navigate('goBack')
+  await page.waitForSelector('[data-scene="Say"]', { state: 'detached' })
+  await tapTab('时光机')
+})
+
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {
   const authorized = () =>
-    requests.some(item => item.url.host === 'api.bgm.tv' && /TOKEN/.test(item.headers.get('authorization')))
+    requests.some(
+      item => item.url.host === 'api.bgm.tv' && /TOKEN/.test(item.headers.get('authorization'))
+    )
   await page.waitForTimeout(1500)
   assert.ok(authorized(), '接口请求未携带 token')
   await shot('logged-in')
@@ -317,6 +443,45 @@ await step('登录后的请求携带 token 与 cookie, 且重启后保持登录'
   )
   await tapTab('时光机')
   await visible('冒烟在玩游戏').waitFor()
+})
+
+await step('页面代码未下载完时可返回, 下载失败时提示重试', async () => {
+  // 停用 Service Worker, 使分包请求可被延迟与中断
+  const context = await browser.newContext({
+    ...playwright.devices['iPhone 14 Pro'],
+    defaultBrowserType: undefined,
+    serviceWorkers: 'block'
+  })
+  const mainPage = page
+  page = await context.newPage()
+  try {
+    await page.goto(url)
+    await page.waitForSelector('[data-scene]')
+    await page.waitForSelector('#splash', { state: 'detached' })
+
+    const pending = []
+    let failed = false
+    await page.route(/_expo\/static\/js/, route => (failed ? route.abort() : pending.push(route)))
+    await navigate('push', 'Rank', {})
+    await page.waitForSelector('[data-scene="Rank"] .pwa-scene-loading')
+    await page.waitForTimeout(600)
+    await page.getByRole('button', { name: '返回' }).tap()
+    await page.waitForSelector('[data-scene="Rank"]', { state: 'detached' })
+
+    await navigate('push', 'Rank', {})
+    await page.waitForSelector('[data-scene="Rank"] .pwa-scene-loading')
+    assert.ok(pending.length)
+    pending.splice(0).forEach(route => route.continue())
+    await page.waitForSelector('[data-scene="Rank"] .pwa-scene-loading', { state: 'detached' })
+
+    failed = true
+    await navigate('push', 'Wiki', {})
+    await page.locator('[data-scene="Wiki"]').getByText('页面加载失败').waitFor()
+    await shot('load-error')
+  } finally {
+    await context.close()
+    page = mainPage
+  }
 })
 
 // Playwright 的 WebKit 不支持在离线状态下由 Service Worker 响应页面跳转

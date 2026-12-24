@@ -45,3 +45,31 @@ export function emitKeyboard(height) {
   emit(visible ? 'keyboardDidShow' : 'keyboardDidHide')
   emit('keyboardDidChangeFrame')
 }
+
+const GESTURE_EVENT = /^(touch|pointer|mouse|click|key)/
+
+/** 当前是否处于手势回调内 (包括其中的微任务) */
+const isInGesture = () => GESTURE_EVENT.test(window.event?.type || '')
+
+let holder = null
+let holdTimer = 0
+
+/**
+ * 在手势回调内先弹出键盘
+ *  - iOS 忽略手势回调以外的 focus(), 但键盘已弹出时允许切换到其他输入框
+ *  - 目标输入框需要延迟聚焦时, 先聚焦占位输入框, 超时未被接管则收起
+ */
+export function holdKeyboard(timeout = 1500) {
+  if (!isInGesture()) return
+  if (!holder) {
+    holder = document.createElement('input')
+    holder.tabIndex = -1
+    holder.setAttribute('aria-hidden', 'true')
+    holder.style.cssText =
+      'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;pointer-events:none'
+    document.body.appendChild(holder)
+  }
+  holder.focus({ preventScroll: true })
+  clearTimeout(holdTimer)
+  holdTimer = setTimeout(() => holder.blur(), timeout)
+}

@@ -48,6 +48,15 @@
       textarea {
         outline: none;
       }
+      /* 换行容器 (r-1w6e6rj 为 flex-wrap: wrap) 的子项最宽不超过容器, 与 Yoga 一致 */
+      :where(.r-1w6e6rj > *, [data-wrap] > *) {
+        max-width: 100%;
+      }
+      /* 按内容收缩的纵向容器内, 子项含占满宽度的内容时占满可用宽度, 与 Yoga 一致
+         (r-13qz1uu 为 width: 100%, r-u8s1d 为 position: absolute) */
+      :where([data-shrink] > :not(.r-u8s1d):has(> .r-13qz1uu:not(.r-u8s1d), > [data-fill])) {
+        width: -webkit-fill-available;
+      }
       /* 标签页文字不换行: 选中态加粗后略宽于未选中态 */
       [role='tab'] [dir] {
         white-space: nowrap;
@@ -64,6 +73,31 @@
       }
       [pointerevents='none'][pointerevents] > * {
         pointer-events: none;
+      }
+      /* 页面代码下载中 (runtime/scene-boundary.jsx), 很快就绪时不闪现 */
+      .pwa-scene-loading > * {
+        opacity: 0;
+        animation: pwa-appear 0.2s 0.3s forwards;
+      }
+      .pwa-spinner::before {
+        content: '';
+        display: block;
+        width: 20px;
+        height: 20px;
+        border: 2px solid rgba(142, 142, 147, 0.3);
+        border-top-color: #8e8e93;
+        border-radius: 50%;
+        animation: pwa-spin 0.8s linear infinite;
+      }
+      @keyframes pwa-appear {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes pwa-spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
       #root {
         position: absolute;

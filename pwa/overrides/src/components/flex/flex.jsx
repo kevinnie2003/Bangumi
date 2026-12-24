@@ -1,5 +1,7 @@
 /**
- * 覆盖 Flex: Yoga 中含弹性子项的行会占满可用宽度, CSS 中位于非 stretch 的纵向容器内时则按内容收缩
+ * 覆盖 Flex: Yoga 中含弹性子项的行会占满可用宽度, CSS 中位于非 stretch 的纵向容器内时则按内容收缩;
+ * 中间隔着一层容器时, 由 data-shrink / data-fill 标记配合 index.html 中的样式处理;
+ * 换行容器标记 data-wrap, 子项最宽不超过容器
  */
 import React, { Children, createContext, useContext, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -13,8 +15,11 @@ const ShrinkContext = createContext(false)
 const STRETCH = { alignSelf: 'stretch' }
 const FULL_WIDTH = { width: '100%' }
 
-const hasFlexItem = children =>
-  Children.toArray(children).some(child => child?.type === FlexItem)
+const DATA_SHRINK = { shrink: '' }
+const DATA_FILL = { fill: '' }
+const DATA_WRAP = { wrap: '' }
+
+const hasFlexItem = children => Children.toArray(children).some(child => child?.type === FlexItem)
 
 function getFillStyle(style) {
   const { width, maxWidth, alignSelf, position } = StyleSheet.flatten(style) || {}
@@ -41,7 +46,19 @@ function Flex({
   const childrenShrink = direction === 'column' && align !== 'stretch'
 
   return (
-    <View style={fillStyle ? stl(flexStyle, fillStyle, style) : stl(flexStyle, style)} {...restProps}>
+    <View
+      style={fillStyle ? stl(flexStyle, fillStyle, style) : stl(flexStyle, style)}
+      dataSet={
+        childrenShrink
+          ? DATA_SHRINK
+          : wrap === 'wrap'
+          ? DATA_WRAP
+          : fillStyle
+          ? DATA_FILL
+          : undefined
+      }
+      {...restProps}
+    >
       {childrenShrink === shrink ? (
         children
       ) : (

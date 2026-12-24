@@ -27,8 +27,6 @@ import type { CollectionRaw, RelationRaw, SubjectRaw } from './types'
 
 const loaded: Record<SubjectId, boolean> = {}
 
-let indexes: Record<SubjectId, number> = {}
-
 export default class Fetch extends Computed {
   /** 重置请求进度, 保留与请求无关的临时状态 */
   private resetProgress = () => {
@@ -44,19 +42,19 @@ export default class Fetch extends Computed {
     const { relations } = this.state
     const data: SubjectId[][] = []
 
+    /** 条目所在的系列下标 */
+    const indexes: Record<SubjectId, number> = {}
+
     Object.keys(relations)
       .sort((a, b) => desc(a, b))
       .forEach(id => {
         const ids = [Number(id), ...relations[id]]
         const find = ids.find(id => id in indexes)
-        if (!find) {
-          data.push(ids)
-          ids.forEach(id => {
-            indexes[id] = data.length - 1
-          })
-        } else {
-          data[indexes[find]].push(...ids)
-        }
+        const index = find ? indexes[find] : data.push([]) - 1
+        data[index].push(...ids)
+        ids.forEach(id => {
+          if (!(id in indexes)) indexes[id] = index
+        })
       })
 
     this.setState({
@@ -68,8 +66,6 @@ export default class Fetch extends Computed {
   /** 组织请求构成关联系列数据 */
   fetchSeries = async () => {
     if (this.state.fetching) return false
-
-    indexes = {}
 
     // 先加载第一层关系数据
     await this.fetchCollections()

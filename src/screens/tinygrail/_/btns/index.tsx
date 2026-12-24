@@ -19,11 +19,7 @@ function Btns({ style = undefined, children = undefined, ...other }) {
   )
 }
 
-Btns.Touchable = function Item({
-  heatmap = undefined,
-  onSelect = undefined,
-  children = undefined
-}) {
+function Item({ heatmap = undefined, onSelect = undefined, children = undefined }) {
   const styles = memoStyles()
 
   return (
@@ -36,4 +32,6 @@ Btns.Touchable = function Item({
   )
 }
 
-export default observer(Btns)
+export default Object.assign(observer(Btns), {
+  Touchable: Item
+})

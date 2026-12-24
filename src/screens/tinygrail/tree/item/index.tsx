@@ -101,14 +101,11 @@ function Item({
         }}
       >
         <Flex
-          style={[
-            _.container.flex,
-            {
-              width: w,
-              height: h,
-              backgroundColor
-            }
-          ]}
+          style={{
+            width: w,
+            height: h,
+            backgroundColor
+          }}
           direction='column'
           justify='center'
         >

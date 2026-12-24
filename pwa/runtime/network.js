@@ -15,7 +15,6 @@ import {
   SET_COOKIE_HEADER
 } from './protocol'
 
-
 /** 由浏览器或 Worker 自行决定, 直接忽略的请求头 */
 const IGNORED_HEADERS = new Set([
   'accept-charset',
@@ -164,7 +163,8 @@ function installFetch() {
       ...init,
       method,
       headers,
-      body: init?.body ?? (request && !/^(GET|HEAD)$/i.test(method) ? await request.blob() : undefined),
+      body:
+        init?.body ?? (request && !/^(GET|HEAD)$/i.test(method) ? await request.blob() : undefined),
       credentials: 'same-origin',
       mode: 'same-origin',
       signal: init?.signal || request?.signal

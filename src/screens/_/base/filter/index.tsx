@@ -6,7 +6,6 @@
  *
  * 发现频道通用筛选面板
  */
-import { useMemo } from 'react'
 import { observer } from 'mobx-react'
 import { Component, Flex, Iconfont, Text, Touchable } from '@components'
 import { _, useStore } from '@stores'
@@ -61,23 +60,19 @@ export const Filter = observer(
     })
     const counts = useOptionCounts({ query, counts: $?.counts, ready })
 
-    /** 已选项 (排序为模式项不参与); 点击标签移除该条件 */
-    const selectedItems = useMemo(() => {
-      const result: SelectedItem[] = []
-      filterDS.forEach(item => {
-        if (item.type === 'sort') return
-        const value = query[item.type] as string | number | (string | number)[] | undefined
-        if (isArray(value)) {
-          value.forEach(v =>
-            result.push({ type: item.type, value: v as string | number, multiple: true })
-          )
-        } else if (value !== '' && value !== undefined && value !== null) {
-          result.push({ type: item.type, value, multiple: false })
-        }
-      })
-
-      return result
-    }, [filterDS, query])
+    /** 已选项 (排序为模式项不参与), query 原地更新引用不变, 不可按引用缓存; 点击标签移除该条件 */
+    const selectedItems: SelectedItem[] = []
+    filterDS.forEach(item => {
+      if (item.type === 'sort') return
+      const value = query[item.type] as string | number | (string | number)[] | undefined
+      if (isArray(value)) {
+        value.forEach(v =>
+          selectedItems.push({ type: item.type, value: v as string | number, multiple: true })
+        )
+      } else if (value !== '' && value !== undefined && value !== null) {
+        selectedItems.push({ type: item.type, value, multiple: false })
+      }
+    })
 
     /** 全部重置: 批量替换 query 为逐维清空的版本, 一次驱动查询与持久化 (排序不动) */
     const handleResetAll = useStableFn(() => {

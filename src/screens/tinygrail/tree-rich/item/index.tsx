@@ -69,14 +69,11 @@ function Item({ w, h, x, y, id, icon, name, price, percent, onPress, onLongPress
         }}
       >
         <Flex
-          style={[
-            _.container.flex,
-            {
-              width: w,
-              height: h,
-              backgroundColor
-            }
-          ]}
+          style={{
+            width: w,
+            height: h,
+            backgroundColor
+          }}
           direction='column'
           justify='center'
         >

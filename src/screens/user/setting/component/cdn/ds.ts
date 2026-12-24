@@ -4,7 +4,6 @@
  * @Last Modified by: czy0729
  * @Last Modified time: 2026-09-23 12:00:00
  */
-import { CDN_MAGMA } from '@utils/cdn'
 import { HOST_BGM_STATIC, IMG_HEIGHT_SM, IMG_WIDTH_SM } from '@constants'
 
 export const URL_LAIN = `${HOST_BGM_STATIC}/pic/cover/c/fa/1d/25833_kZIjD.jpg`
@@ -52,7 +51,7 @@ export const TEXTS = {
   cover: {
     setting: {
       title: '封面加速',
-      information: `使用特定 CDN 域名加速访问，切换后可能需要重新启动才能生效（仅支持国内流量，如有必要可对域名「${CDN_MAGMA}」进行分流策略）`
+      information: '使用特定 CDN 域名加速访问，切换后可能需要重新启动才能生效（仅支持国内流量）'
     },
     lain: {
       title: 'lain.bgm.tv',
