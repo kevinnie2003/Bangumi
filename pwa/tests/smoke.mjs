@@ -141,6 +141,19 @@ globalThis.fetch = async (input, init = {}) => {
       }))
     })
   }
+  if (url.host === 'tinygrail.com' && url.pathname.startsWith('/api/chara/charts/')) {
+    const start = Date.parse(decodeURIComponent(url.pathname.split('/').pop()))
+    const trade = {
+      Time: '2020-08-02T23:10:00',
+      Begin: 21,
+      End: 23,
+      Low: 21,
+      High: 25,
+      Amount: 7,
+      Price: 161
+    }
+    return json({ State: 0, Value: Date.parse(trade.Time) >= start ? [trade] : [] })
+  }
   if (url.host === 'tinygrail.com') return json({ State: 1 })
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/1') {
     return json({
@@ -555,6 +568,21 @@ await step('小圣杯首页滚动范围不超出内容, svg 不被背景盖住',
   assert.deepEqual(result, { extra: 0, position: 'relative' })
   await navigate('goBack')
   await page.locator('[data-scene=Tinygrail]').waitFor({ state: 'detached' })
+})
+
+await step('当天没有成交时 K 线展示历史数据', async () => {
+  await page.route('https://unpkg.com/**', route =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.echarts = { init: () => ({ setOption() {}, on() {}, resize() {} }) }'
+    })
+  )
+  await navigate('push', 'TinygrailTrade', { monoId: 'character/1' })
+  const frame = page.locator('[data-scene=TinygrailTrade] iframe')
+  await frame.waitFor({ state: 'attached' })
+  assert.match(await frame.getAttribute('srcdoc'), /\[\["08-02 00:00",0,23,0,25,0\]\]/)
+  await navigate('goBack')
+  await page.locator('[data-scene=TinygrailTrade]').waitFor({ state: 'detached' })
 })
 
 await step('长按弹出面板后松手, 不会点中面板内容', async () => {
