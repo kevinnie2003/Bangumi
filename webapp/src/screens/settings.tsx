@@ -11,7 +11,15 @@ import { Avatar } from '../ui/image'
 import { confirm, toast } from '../ui/overlay'
 import { Scroll } from '../ui/scroll'
 
-const Row = ({ label, note, children }: { label: string; note?: string; children?: ComponentChildren }) => (
+const Row = ({
+  label,
+  note,
+  children
+}: {
+  label: string
+  note?: string
+  children?: ComponentChildren
+}) => (
   <div class='row gap setting'>
     <div class='grow'>
       {label}
@@ -27,7 +35,9 @@ const Toggle = ({ name, label, note }: { name: KeysOf<boolean>; label: string; n
   </Row>
 )
 
-type KeysOf<T> = { [K in keyof SettingValues]: SettingValues[K] extends T ? K : never }[keyof SettingValues]
+type KeysOf<T> = {
+  [K in keyof SettingValues]: SettingValues[K] extends T ? K : never
+}[keyof SettingValues]
 
 export function Settings() {
   const user = me.value
@@ -37,7 +47,10 @@ export function Settings() {
       <Scroll>
         <div class='setting-group'>
           {user ? (
-            <Row label={user.nickname} note={session.value.isExpired ? '登录已过期' : `@${user.username}`}>
+            <Row
+              label={user.nickname}
+              note={session.value.isExpired ? '登录已过期' : `@${user.username}`}
+            >
               <Avatar src={user.avatar.medium} size={36} />
             </Row>
           ) : null}

@@ -8,7 +8,7 @@ on:
     - cron: '23 */6 * * *'
   push:
     branches: [master]
-    paths: ['pwa/**', '.github/workflows/pwa.yml']
+    paths: ['pwa/**', 'webapp/**', '.github/workflows/pwa.yml']
 
 permissions:
   contents: read
@@ -84,6 +84,15 @@ jobs:
         if: steps.deployed.outputs.cache-hit != 'true'
         run: npm --prefix pwa run build
 
+      # webapp/ 为重写的新版, 部署在 /next/, 与旧版并存
+      - name: Build new version
+        if: steps.deployed.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          npm --prefix webapp ci --ignore-scripts --no-audit --no-fund
+          npm --prefix webapp run build
+          cp -r webapp/dist pwa/dist/next
+
       - name: Unit tests
         if: steps.deployed.outputs.cache-hit != 'true'
         run: npm --prefix pwa run test:worker
@@ -98,7 +107,10 @@ jobs:
 
       - name: Smoke test (Chromium)
         if: steps.deployed.outputs.cache-hit != 'true'
-        run: npm --prefix pwa run test:smoke
+        run: |
+          set -euo pipefail
+          npm --prefix pwa run test:smoke
+          npm --prefix webapp test
 
       # Linux 版 WebKit 与 iOS Safari 并不完全相同, 失败只提示, 不阻止部署
       - name: Smoke test (WebKit)
@@ -107,7 +119,11 @@ jobs:
         continue-on-error: true
         env:
           BROWSER: webkit
-        run: npm --prefix pwa run test:smoke
+        run: |
+          status=0
+          npm --prefix pwa run test:smoke || status=1
+          npm --prefix webapp test || status=1
+          exit $status
 
       - name: Report WebKit result
         if: steps.webkit.outcome == 'failure'
@@ -118,7 +134,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-output
-          path: pwa/tests/output
+          path: |
+            pwa/tests/output
+            webapp/tests/output
           retention-days: 7
           if-no-files-found: ignore
 

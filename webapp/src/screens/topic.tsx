@@ -29,7 +29,11 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'friends', label: '只看好友' }
 ]
 
-const LIKE_KINDS: Partial<Record<TopicKind, LikeKind>> = { group: 'group', subject: 'subject', ep: 'ep' }
+const LIKE_KINDS: Partial<Record<TopicKind, LikeKind>> = {
+  group: 'group',
+  subject: 'subject',
+  ep: 'ep'
+}
 
 const URLS: Record<TopicKind, string> = {
   group: 'group/topic',
@@ -56,7 +60,8 @@ interface Floor extends Reply {
 
 const threadKey = (kind: TopicKind, id: number) => `thread|${kind}|${id}`
 
-const countOf = (replies: Reply[]) => replies.reduce((sum, reply) => sum + 1 + reply.replies.length, 0)
+const countOf = (replies: Reply[]) =>
+  replies.reduce((sum, reply) => sum + 1 + reply.replies.length, 0)
 
 export function Topic({ kind, id, title, postId }: Props) {
   const query = useQuery(threadKey(kind, id), () => fetchThread(kind, id), { ttl: 30 * 1000 })
@@ -85,7 +90,9 @@ export function Topic({ kind, id, title, postId }: Props) {
   }, [data, filter])
 
   const targetIndex = target
-    ? floors.findIndex(item => item.id === target || item.replies.some(reply => reply.id === target))
+    ? floors.findIndex(
+        item => item.id === target || item.replies.some(reply => reply.id === target)
+      )
     : -1
 
   // 目标楼层渲染后滚动到对应位置
@@ -129,7 +136,9 @@ export function Topic({ kind, id, title, postId }: Props) {
           id: item.id,
           reactions: item.reactions,
           update: reactions =>
-            mutate<Thread>(threadKey(kind, id), thread => updateReactions(thread, item.id, reactions))
+            mutate<Thread>(threadKey(kind, id), thread =>
+              updateReactions(thread, item.id, reactions)
+            )
         },
         value
       ),
@@ -168,11 +177,16 @@ export function Topic({ kind, id, title, postId }: Props) {
 
   return (
     <div class='screen'>
-      <Header title={<span>{heading}</span>} right={<IconButton name='more' label='更多' onClick={openMenu} />} />
+      <Header
+        title={<span>{heading}</span>}
+        right={<IconButton name='more' label='更多' onClick={openMenu} />}
+      />
       <Scroll scrollRef={scroller} onRefresh={query.refresh} class='topic'>
         <h2 class='topic-title'>
           {heading}
-          {data && data.replies.length > 0 && <span class='replies'> +{countOf(data.replies)}</span>}
+          {data && data.replies.length > 0 && (
+            <span class='replies'> +{countOf(data.replies)}</span>
+          )}
         </h2>
         {data && isReady ? (
           <>
@@ -183,7 +197,10 @@ export function Topic({ kind, id, title, postId }: Props) {
                 <div class='grow'>
                   <div class='bold clamp-1'>{decode(data.author.nickname)}</div>
                   <div class='sub small clamp-1'>
-                    {[data.createdAt && formatDate(data.createdAt, true), data.author.sign && decode(data.author.sign)]
+                    {[
+                      data.createdAt && formatDate(data.createdAt, true),
+                      data.author.sign && decode(data.author.sign)
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>
@@ -203,7 +220,9 @@ export function Topic({ kind, id, title, postId }: Props) {
                   <Reactions
                     list={data.mainReactions}
                     userId={me.value?.id}
-                    onSelect={value => like({ id: data.mainId!, reactions: data.mainReactions }, value)}
+                    onSelect={value =>
+                      like({ id: data.mainId!, reactions: data.mainReactions }, value)
+                    }
                   />
                 )}
                 {data.mainId && canLike && (
@@ -217,7 +236,9 @@ export function Topic({ kind, id, title, postId }: Props) {
                 )}
               </div>
             )}
-            <div class='topic-divider'>{data.replies.length ? `${countOf(data.replies)} 条回复` : '还没有回复'}</div>
+            <div class='topic-divider'>
+              {data.replies.length ? `${countOf(data.replies)} 条回复` : '还没有回复'}
+            </div>
             <List key={filter} items={floors} initial={Math.max(6, targetIndex + 4)} step={10}>
               {item => (
                 <FloorItem
@@ -273,23 +294,33 @@ function updateReactions(thread: Thread, id: number, reactions: Reaction[]): Thr
       floor.id === id
         ? { ...floor, reactions }
         : floor.replies.some(item => item.id === id)
-        ? { ...floor, replies: floor.replies.map(item => (item.id === id ? { ...item, reactions } : item)) }
+        ? {
+            ...floor,
+            replies: floor.replies.map(item => (item.id === id ? { ...item, reactions } : item))
+          }
         : floor
     )
   }
 }
 
-function TopicParent({ thread: { parent, kind, id, title, episode, createdAt, author } }: { thread: Thread }) {
+function TopicParent({
+  thread: { parent, kind, id, title, episode, createdAt, author }
+}: {
+  thread: Thread
+}) {
   if (!parent) return null
   const open = () => {
     if (parent.group) push('Group', { name: parent.group.name, title: decode(parent.group.title) })
     else if (parent.subject) openSubject(parent.subject)
-    else if (kind === 'character' || kind === 'person') push('Mono', { kind, id, title, cover: parent.image })
+    else if (kind === 'character' || kind === 'person')
+      push('Mono', { kind, id, title, cover: parent.image })
   }
   return (
     <div class='row gap topic-parent'>
       <button class='pill' onClick={open}>
-        {parent.image && <Cover src={parent.image} width={20} ratio={1} class='topic-parent-image' />}
+        {parent.image && (
+          <Cover src={parent.image} width={20} ratio={1} class='topic-parent-image' />
+        )}
         {decode(parent.title)}
       </button>
       <span class='sub small'>
@@ -320,7 +351,12 @@ const FloorItem = memo(({ item, authorId, since, targetId, onReply, onLike }: Fl
 
   return (
     <div class='floor'>
-      <Post {...shared} post={item} label={`#${item.floor}`} onReply={() => onReply({ floor: item, reply: item })} />
+      <Post
+        {...shared}
+        post={item}
+        label={`#${item.floor}`}
+        onReply={() => onReply({ floor: item, reply: item })}
+      />
       {nested.length > 0 && (
         <div class='floor-nested'>
           {nested.map((reply, index) => (
@@ -369,14 +405,22 @@ function Post({ post, label, isNested, authorId, since, onReply, onLike }: PostP
           </span>
           {creatorID === authorId && <span class='tag tag-main'>楼主</span>}
           {creator?.isFriend && <span class='tag'>好友</span>}
-          {since !== undefined && createdAt > since && creatorID !== me.value?.id && <span class='dot' />}
+          {since !== undefined && createdAt > since && creatorID !== me.value?.id && (
+            <span class='dot' />
+          )}
           <span class='grow' />
           <span class='sub small nowrap'>
             {timeAgo(createdAt)} {label}
           </span>
         </div>
         {isDeleted ? <p class='sub small'>内容已被删除</p> : <BBCode>{content}</BBCode>}
-        {onLike && <Reactions list={reactions} userId={me.value?.id} onSelect={value => onLike(post, value)} />}
+        {onLike && (
+          <Reactions
+            list={reactions}
+            userId={me.value?.id}
+            onSelect={value => onLike(post, value)}
+          />
+        )}
         {!isDeleted && (
           <div class='post-actions'>
             {onLike && (

@@ -50,9 +50,8 @@ export const ASSETS = {
       return new Response(null, { status: 307, headers: { Location } })
     }
     let file = path.join(DIST_DIR, path.normalize(decodeURIComponent(pathname)))
-    if (!file.startsWith(DIST_DIR) || !existsSync(file) || statSync(file).isDirectory()) {
-      file = path.join(DIST_DIR, 'index.html')
-    }
+    if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html')
+    if (!file.startsWith(DIST_DIR) || !existsSync(file)) file = path.join(DIST_DIR, 'index.html')
     return new Response(readFileSync(file), {
       headers: { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }
     })

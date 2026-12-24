@@ -1,4 +1,4 @@
-/** 纵向滚动区域: 下拉刷新、触底加载 */
+/** 纵向滚动区域与下拉刷新 */
 import type { ComponentChildren, Ref } from 'preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { createContext } from 'preact'
@@ -16,21 +16,19 @@ interface Props {
   children: ComponentChildren
   class?: string
   onRefresh?: () => Promise<unknown>
-  onEnd?: () => void
   onScroll?: (top: number) => void
   scrollRef?: Ref<HTMLDivElement> & { current: HTMLDivElement | null }
 }
 
-export function Scroll({ children, class: className = '', onRefresh, onEnd, onScroll, scrollRef }: Props) {
+export function Scroll({ children, class: className = '', onRefresh, onScroll, scrollRef }: Props) {
   const own = useRef<HTMLDivElement>(null)
   const ref = scrollRef || own
   const spinner = useRef<HTMLDivElement>(null)
-  const sentinel = useRef<HTMLDivElement>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const tab = useContext(TabContext)
   const isActive = useContext(ActiveContext)
-  const handlers = useRef({ onRefresh, onEnd, isRefreshing })
-  handlers.current = { onRefresh, onEnd, isRefreshing }
+  const handlers = useRef({ onRefresh, isRefreshing })
+  handlers.current = { onRefresh, isRefreshing }
 
   const refresh = async () => {
     const { onRefresh, isRefreshing } = handlers.current
@@ -96,16 +94,6 @@ export function Scroll({ children, class: className = '', onRefresh, onEnd, onSc
     }
   }, [!!onRefresh])
 
-  useEffect(() => {
-    if (!onEnd) return
-    const observer = new IntersectionObserver(
-      ([entry]) => entry.isIntersecting && handlers.current.onEnd?.(),
-      { root: ref.current, rootMargin: '0px 0px 1000px 0px' }
-    )
-    observer.observe(sentinel.current!)
-    return () => observer.disconnect()
-  })
-
   return (
     <div class='scroll-frame'>
       <div
@@ -113,10 +101,7 @@ export function Scroll({ children, class: className = '', onRefresh, onEnd, onSc
         class={`scroll ${className}`}
         onScroll={onScroll && (event => onScroll(event.currentTarget.scrollTop))}
       >
-        <div class='scroll-content'>
-          {children}
-          {onEnd && <div ref={sentinel} class='sentinel' />}
-        </div>
+        <div class='scroll-content'>{children}</div>
       </div>
       {onRefresh && (
         <div ref={spinner} class='pull' data-refreshing={isRefreshing}>

@@ -17,7 +17,16 @@ export function Calendar() {
   const today = weekdayOf(Date.now())
 
   const days = useMemo(() => {
-    const result: { subject: SlimSubject; watchers: number; time?: number }[][] = [[], [], [], [], [], [], [], []]
+    const result: { subject: SlimSubject; watchers: number; time?: number }[][] = [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
     Object.entries(calendar.data || {}).forEach(([day, items]) =>
       items.forEach(item => {
         const time = onAir?.[item.subject.id]
@@ -25,8 +34,11 @@ export function Calendar() {
         result[time ? weekdayOf(time) : Number(day)].push({ ...item, time })
       })
     )
-    const orderOf = (time?: number) => (time ? new Date(time).getHours() * 60 + new Date(time).getMinutes() : 1440)
-    result.forEach(items => items.sort((a, b) => orderOf(a.time) - orderOf(b.time) || b.watchers - a.watchers))
+    const orderOf = (time?: number) =>
+      time ? new Date(time).getHours() * 60 + new Date(time).getMinutes() : 1440
+    result.forEach(items =>
+      items.sort((a, b) => orderOf(a.time) - orderOf(b.time) || b.watchers - a.watchers)
+    )
     return result
   }, [calendar.data, onAir])
 
@@ -46,7 +58,7 @@ export function Calendar() {
                 key={subject.id}
                 subject={subject}
                 before={<span class='air-time'>{airTime(time) || '--:--'}</span>}
-                note={<span>{compact(watchers)} 人在看</span>}
+                note={<span class='nowrap'>{compact(watchers)} 人在看</span>}
               />
             ))}
             <Status {...calendar} />

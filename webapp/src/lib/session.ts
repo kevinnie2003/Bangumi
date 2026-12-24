@@ -130,16 +130,19 @@ export const formhashOf = (html: string) =>
 let formhash: Promise<string> | null = null
 
 /** 网页表单的校验码, 同一次登录内不变 */
-export function getFormhash(isRefresh = false) {
-  if (isRefresh) formhash = null
+export function getFormhash() {
   formhash ||= (async () => {
     const html = await (await webRequest('/settings')).text()
     const value = formhashOf(html)
     if (!value) throw new Error('网页登录已过期, 请重新登录')
     return value
   })()
-  formhash.catch(() => (formhash = null))
+  formhash.catch(resetFormhash)
   return formhash
+}
+
+export function resetFormhash() {
+  formhash = null
 }
 
 // ---------------------------------------------------------------- 登录

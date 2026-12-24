@@ -32,7 +32,9 @@ export function Rakuen() {
         right={<IconButton name='mail' label='电波提醒' onClick={() => push('Notices')} />}
       />
       <Pager tabs={TABS.map(tab => tab.label)} initial={1}>
-        {index => (TABS[index].type === 'group' ? <Groups /> : <RakuenList type={TABS[index].type} />)}
+        {index =>
+          TABS[index].type === 'group' ? <Groups /> : <RakuenList type={TABS[index].type} />
+        }
       </Pager>
     </>
   )
@@ -52,7 +54,12 @@ function Groups() {
       {me.value && (
         <div class='pills'>
           {MODES.map(item => (
-            <button key={item.mode} class='pill' data-active={item.mode === mode} onClick={() => setMode(item.mode)}>
+            <button
+              key={item.mode}
+              class='pill'
+              data-active={item.mode === mode}
+              onClick={() => setMode(item.mode)}
+            >
               {item.label}
             </button>
           ))}
@@ -68,7 +75,9 @@ function Groups() {
 }
 
 function MyTopics({ mode }: { mode: GroupTopicMode }) {
-  const query = useInfinite<Topic>(`my-topics|${mode}`, offset => fetchGroupTopics(mode, offset), { ttl: 60 * 1000 })
+  const query = useInfinite<Topic>(`my-topics|${mode}`, offset => fetchGroupTopics(mode, offset), {
+    ttl: 60 * 1000
+  })
   return (
     <InfiniteList query={query}>
       {(topic: Topic) => <TopicItem key={topic.id} topic={topic} hasAvatar />}
@@ -128,7 +137,10 @@ function describe(item: RakuenItem) {
         title: decode(title || ''),
         count: item.replyCount || 0,
         image: creator?.avatar.medium,
-        notes: [group ? decode(group.title) : subject && titleOf(subject), creator && decode(creator.nickname)]
+        notes: [
+          group ? decode(group.title) : subject && titleOf(subject),
+          creator && decode(creator.nickname)
+        ]
       }
   }
 }
@@ -147,7 +159,9 @@ const Row = memo(({ item }: { item: RakuenItem }) => {
           {count > 0 && <span class='replies'> +{count}</span>}
           {added > 0 && <span class='tag tag-main replies-new'>{added} 新</span>}
         </span>
-        <p class='sub small clamp-1'>{[timeAgo(item.updatedAt), ...notes].filter(Boolean).join(' / ')}</p>
+        <p class='sub small clamp-1'>
+          {[timeAgo(item.updatedAt), ...notes].filter(Boolean).join(' / ')}
+        </p>
       </div>
     </div>
   )

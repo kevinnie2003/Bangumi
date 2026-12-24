@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { clearQueries } from '../lib/query'
 import { pop } from '../lib/router'
 import { LoginFlow, me } from '../lib/session'
 import { readLocal, writeLocal } from '../lib/store'
@@ -45,7 +44,6 @@ export function Login() {
     writeLocal('login-email', email.trim())
     try {
       await flow.current.submit(email.trim(), password, captcha.trim())
-      clearQueries()
       toast(`欢迎回来, ${me.value?.nickname}`)
       pop()
     } catch (reason) {
@@ -91,7 +89,13 @@ export function Login() {
               value={captcha}
               onInput={event => setCaptcha(event.currentTarget.value)}
             />
-            <button type='button' class='captcha' aria-label='更换验证码' disabled={isLoading} onClick={loadCaptcha}>
+            <button
+              type='button'
+              class='captcha'
+              aria-label='更换验证码'
+              disabled={isLoading}
+              onClick={loadCaptcha}
+            >
               {isLoading || !image ? <span class='spinner' /> : <img src={image} alt='验证码' />}
             </button>
           </div>
@@ -104,7 +108,8 @@ export function Login() {
             {isSubmitting ? '登录中…' : '登录'}
           </button>
           <p class='sub small'>
-            密码只用于向 bgm.tv 登录, 不会保存。登录状态保存在这台设备上, 请求经你自己部署的转发服务发往 bgm.tv。
+            密码只用于向 bgm.tv 登录, 不会保存。登录状态保存在这台设备上,
+            请求经你自己部署的转发服务发往 bgm.tv。
           </p>
         </form>
       </Scroll>

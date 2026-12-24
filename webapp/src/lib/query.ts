@@ -23,6 +23,9 @@ const MINUTE = 60 * 1000
 
 const entries = new Map<string, Entry<unknown>>()
 
+/** 清空缓存的次数, 变化时已显示的内容重新加载 */
+const generation = signal(0)
+
 /** 不同账号的数据互不共用 */
 const scoped = (key: string) => `${me.value?.username || ''}|${key}`
 
@@ -80,6 +83,7 @@ export function useQuery<T>(
   fetcher: () => Promise<T>,
   { ttl = 5 * MINUTE, enabled = true }: QueryOptions = {}
 ): QueryResult<T> {
+  const { value: version } = generation
   const entry = entryOf<T>(key)
   const latest = useRef(fetcher)
   latest.current = fetcher
@@ -94,7 +98,7 @@ export function useQuery<T>(
     return () => {
       isActive = false
     }
-  }, [id, enabled])
+  }, [id, enabled, version])
 
   const state = entry.state.value
   return {
@@ -123,6 +127,7 @@ export function invalidate(prefix: string) {
 
 export function clearQueries() {
   entries.clear()
+  generation.value++
 }
 
 interface InfiniteData<T> {

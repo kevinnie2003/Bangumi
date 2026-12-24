@@ -97,7 +97,9 @@ const plain = (nodes: Node[]): string =>
 
 /** 去掉标签后的文字, 用于摘要 */
 export const toPlain = (source: string) =>
-  decode(plain(parse(source))).replace(/\((?:bgm|musume_|blake_)\d+\)/g, '').trim()
+  decode(plain(parse(source)))
+    .replace(/\((?:bgm|musume_|blake_)\d+\)/g, '')
+    .trim()
 
 const INLINE = /\(((?:bgm|musume_|blake_)\d+)\)|(https?:\/\/[^\s<>"'，。；：！？、）】》」』\])]+)/g
 
@@ -112,7 +114,14 @@ function Text({ children }: { children: string }) {
     parts.push(text.slice(last, match.index))
     last = match.index + raw.length
     if (src) {
-      parts.push(<img class={emoji.startsWith('bgm') ? 'emoji' : 'emoji emoji-large'} src={src} alt={raw} loading='lazy' />)
+      parts.push(
+        <img
+          class={emoji.startsWith('bgm') ? 'emoji' : 'emoji emoji-large'}
+          loading='lazy'
+          src={src}
+          alt={raw}
+        />
+      )
     } else {
       parts.push(<Link url={url}>{shorten(url)}</Link>)
     }
@@ -126,7 +135,15 @@ const shorten = (url: string) => {
   return text.length > 42 ? `${text.slice(0, 40)}…` : text
 }
 
-const Link = ({ url, title, children }: { url: string; title?: string; children: ComponentChildren }) => (
+const Link = ({
+  url,
+  title,
+  children
+}: {
+  url: string
+  title?: string
+  children: ComponentChildren
+}) => (
   <a
     href={url}
     onClick={event => {
@@ -176,16 +193,23 @@ function renderElement({ tag, value, children }: Element): ComponentChildren {
     }
     case 'url': {
       const text = plain(children)
-      const url = decode(value || text).trim().replace(/^["']|["']$/g, '')
+      const url = decode(value || text)
+        .trim()
+        .replace(/^["']|["']$/g, '')
       if (!url) return content()
       return (
-        <Link url={/^(https?:)?\/|^mailto:/.test(url) ? url : `https://${url}`} title={value ? text : undefined}>
+        <Link
+          url={/^(https?:)?\/|^mailto:/.test(url) ? url : `https://${url}`}
+          title={value ? text : undefined}
+        >
           {value ? content() : shorten(url)}
         </Link>
       )
     }
     case 'img':
-      return <RemoteImage src={decode(plain(children)).trim()} isShown={settings.value.hasTopicImages} />
+      return (
+        <RemoteImage src={decode(plain(children)).trim()} isShown={settings.value.hasTopicImages} />
+      )
     case 'photo': {
       const path = plain(children).trim()
       return (
@@ -243,10 +267,12 @@ const render = (nodes: Node[]): ComponentChildren =>
     return <Text>{node}</Text>
   })
 
-export const BBCode = memo(({ children, class: className = '' }: { children: string; class?: string }) => {
-  const nodes = useMemo(
-    () => trimNodes(parse((children || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n'))),
-    [children]
-  )
-  return <div class={`bbcode ${className}`}>{render(nodes)}</div>
-})
+export const BBCode = memo(
+  ({ children, class: className = '' }: { children: string; class?: string }) => {
+    const nodes = useMemo(
+      () => trimNodes(parse((children || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n'))),
+      [children]
+    )
+    return <div class={`bbcode ${className}`}>{render(nodes)}</div>
+  }
+)

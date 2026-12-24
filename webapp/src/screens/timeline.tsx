@@ -8,7 +8,15 @@ import { invalidate, mutate, useInfinite } from '../lib/query'
 import { push } from '../lib/router'
 import { me } from '../lib/session'
 import { persisted } from '../lib/store'
-import type { CollectionType, Page, Reaction, SlimSubject, SubjectType, TimelineItem, User } from '../lib/types'
+import type {
+  CollectionType,
+  Page,
+  Reaction,
+  SlimSubject,
+  SubjectType,
+  TimelineItem,
+  User
+} from '../lib/types'
 import { BBCode } from '../ui/bbcode'
 import { Header, IconButton, LogoHeader, Reactions, Stars } from '../ui/common'
 import { compose, requireLogin } from '../ui/composer'
@@ -229,7 +237,10 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
       return {
         verb: type === 4 ? '创建了小组' : '加入了小组',
         content: groups.map((item, index) => (
-          <a key={item.id} onClick={() => push('Group', { name: item.name, title: decode(item.title) })}>
+          <a
+            key={item.id}
+            onClick={() => push('Group', { name: item.name, title: decode(item.title) })}
+          >
             {index > 0 && '、'}
             {decode(item.title)}
           </a>
@@ -240,7 +251,11 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
   }
   if (cat === 2) {
     const subject = data.wiki?.subject
-    return { verb: '添加了新条目', content: subject && <SubjectLink subject={subject} />, subjects: subject && [subject] }
+    return {
+      verb: '添加了新条目',
+      content: subject && <SubjectLink subject={subject} />,
+      subjects: subject && [subject]
+    }
   }
   if (cat === 3 && data.subject?.length) {
     const [status, fallback] = COLLECT_STATUS[type] || [3, 2]
@@ -270,7 +285,11 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
             <b
               onClick={event => {
                 event.stopPropagation()
-                push('Topic', { kind: 'ep', id: episode.id, title: `${episodeLabel(episode)} ${titleOf(episode)}` })
+                push('Topic', {
+                  kind: 'ep',
+                  id: episode.id,
+                  title: `${episodeLabel(episode)} ${titleOf(episode)}`
+                })
               }}
             >
               {episodeLabel(episode)} {titleOf(episode)}
@@ -285,8 +304,11 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
       const { subject, epsUpdate, epsTotal, volsUpdate, volsTotal } = batch
       const isBook = subject.type === 1
       const progress = [
-        epsUpdate !== undefined && `${epsUpdate}${epsTotal && epsTotal !== '??' ? ` / ${epsTotal}` : ''} 话`,
-        volsUpdate !== undefined && volsUpdate > 0 && `${volsUpdate}${volsTotal && volsTotal !== '??' ? ` / ${volsTotal}` : ''} 卷`
+        epsUpdate !== undefined &&
+          `${epsUpdate}${epsTotal && epsTotal !== '??' ? ` / ${epsTotal}` : ''} 话`,
+        volsUpdate !== undefined &&
+          volsUpdate > 0 &&
+          `${volsUpdate}${volsTotal && volsTotal !== '??' ? ` / ${volsTotal}` : ''} 卷`
       ].filter(Boolean)
       return {
         verb: isBook ? '读到' : '完成了',
@@ -301,7 +323,8 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
   }
   if (cat === 5 && data.status) {
     const { sign, tsukkomi, nickname } = data.status
-    if (nickname) return { verb: '改名', content: `${decode(nickname.before)} → ${decode(nickname.after)}` }
+    if (nickname)
+      return { verb: '改名', content: `${decode(nickname.before)} → ${decode(nickname.after)}` }
     if (sign) return { verb: '更新了签名', comment: sign }
     return {
       comment: tsukkomi || '',
@@ -311,12 +334,21 @@ function describe({ cat, type, memo: data, id, user }: TimelineItem): Descriptio
   if (cat === 6 && data.blog) {
     const { blog } = data
     const onOpen = () => push('Topic', { kind: 'blog', id: blog.id, title: decode(blog.title) })
-    return { verb: '发表了日志', content: <a onClick={onOpen}>{decode(blog.title)}</a>, comment: blog.summary, onOpen }
+    return {
+      verb: '发表了日志',
+      content: <a onClick={onOpen}>{decode(blog.title)}</a>,
+      comment: blog.summary,
+      onOpen
+    }
   }
   if (cat === 7 && data.index) {
     const { index } = data
     const onOpen = () => push('Index', { id: index.id, title: decode(index.title) })
-    return { verb: type === 1 ? '收藏了目录' : '创建了目录', content: <a onClick={onOpen}>{decode(index.title)}</a>, onOpen }
+    return {
+      verb: type === 1 ? '收藏了目录' : '创建了目录',
+      content: <a onClick={onOpen}>{decode(index.title)}</a>,
+      onOpen
+    }
   }
   if (cat === 8 && data.mono) {
     const { characters, persons } = data.mono
@@ -364,7 +396,8 @@ export const TimelineRow = memo(({ item, fallbackUser, onLike }: TimelineRowProp
       )}
       <div class='item-body'>
         <p>
-          {user && <b>{decode(user.nickname)}</b>} {verb && <span class='sub'>{verb}</span>} {content}
+          {user && <b>{decode(user.nickname)}</b>} {verb && <span class='sub'>{verb}</span>}{' '}
+          {content}
         </p>
         {!!rate && <Stars score={rate} />}
         {comment && <BBCode class={isSay ? '' : 'timeline-comment'}>{comment}</BBCode>}
@@ -383,7 +416,11 @@ export const TimelineRow = memo(({ item, fallbackUser, onLike }: TimelineRowProp
             ))}
           </div>
         )}
-        <Reactions list={item.reactions} userId={me.value?.id} onSelect={value => onLike(item, value)} />
+        <Reactions
+          list={item.reactions}
+          userId={me.value?.id}
+          onSelect={value => onLike(item, value)}
+        />
         <div class='item-foot'>
           <span>
             {timeAgo(item.createdAt)}

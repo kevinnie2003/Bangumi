@@ -68,9 +68,16 @@ const html = (body, status = 200) =>
     }
   })
 
+/** 输入口令后返回的页面, 只接受本站路径 */
+function targetOf(request) {
+  const to = new URL(request.url).searchParams.get('to') || ''
+  return /^\/(?:[\w-]+\/)*$/.test(to) ? to : '/'
+}
+
 export async function handleAuth(request, env) {
+  const Location = targetOf(request)
   if (!env.ACCESS_PASSWORD) {
-    return new Response(null, { status: 303, headers: { Location: '/' } })
+    return new Response(null, { status: 303, headers: { Location } })
   }
   if (request.method !== 'POST') return html(page(''))
 
@@ -82,7 +89,7 @@ export async function handleAuth(request, env) {
   return new Response(null, {
     status: 303,
     headers: {
-      Location: '/',
+      Location,
       'Set-Cookie': `${COOKIE_NAME}=${expected}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Strict`
     }
   })

@@ -3,6 +3,7 @@ import type { ComponentChildren, VNode } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { compact, titleOf } from '../lib/format'
 import { pop } from '../lib/router'
+import { HttpError } from '../lib/http'
 import { settings } from '../lib/settings'
 import type { Reaction } from '../lib/types'
 import { reactionUrl } from '../lib/emoji'
@@ -43,7 +44,9 @@ export const Header = ({ title, left, right, class: className = '' }: HeaderProp
   </header>
 )
 
-export const LogoHeader = (props: Omit<HeaderProps, 'title'>) => <Header {...props} title={<Logo />} />
+export const LogoHeader = (props: Omit<HeaderProps, 'title'>) => (
+  <Header {...props} title={<Logo />} />
+)
 
 export const Loading = () => (
   <div class='state'>
@@ -53,7 +56,13 @@ export const Loading = () => (
 
 export const Empty = ({ children = '好像什么都没有' }: { children?: ComponentChildren }) => (
   <div class='state'>
-    <img src='https://bgm.tv/img/smiles/musume/musume_01.gif' alt='' width='64' height='64' loading='lazy' />
+    <img
+      src='https://bgm.tv/img/smiles/musume/musume_01.gif'
+      alt=''
+      width='64'
+      height='64'
+      loading='lazy'
+    />
     <p>{children}</p>
   </div>
 )
@@ -61,6 +70,7 @@ export const Empty = ({ children = '好像什么都没有' }: { children?: Compo
 export const Failure = ({ error, onRetry }: { error: Error; onRetry: () => void }) => (
   <div class='state'>
     <p>{error.message}</p>
+    {error instanceof HttpError && <p class='sub small'>{error.path}</p>}
     <button class='button' onClick={onRetry}>
       重试
     </button>
@@ -84,7 +94,7 @@ export function Status({ isLoading, error, data, refresh }: StatusProps) {
 interface ListProps<T> {
   items: T[]
   children: (item: T, index: number) => VNode | null | false
-  /** 首次渲染的数量 */
+  /** 至少渲染的数量 */
   initial?: number
   step?: number
   hasMore?: boolean
@@ -92,8 +102,16 @@ interface ListProps<T> {
 }
 
 /** 长列表: 随滚动分批渲染, 到底后加载下一页 */
-export function List<T>({ items, children, initial = 12, step = 20, hasMore, onEnd }: ListProps<T>) {
-  const [count, setCount] = useState(initial)
+export function List<T>({
+  items,
+  children,
+  initial = 12,
+  step = 20,
+  hasMore,
+  onEnd
+}: ListProps<T>) {
+  const [loaded, setCount] = useState(initial)
+  const count = Math.max(loaded, initial)
   const sentinel = useRef<HTMLDivElement>(null)
   const isPending = count < items.length || hasMore
 
@@ -123,13 +141,36 @@ export function List<T>({ items, children, initial = 12, step = 20, hasMore, onE
   )
 }
 
+/** 逐帧渲染各个部分, 分散长页面的渲染耗时 */
+export function Progressive({
+  children,
+  initial = 2
+}: {
+  children: ComponentChildren[]
+  initial?: number
+}) {
+  const [count, setCount] = useState(initial)
+  useEffect(() => {
+    if (count >= children.length) return
+    const frame = requestAnimationFrame(() => setCount(count + 1))
+    return () => cancelAnimationFrame(frame)
+  }, [count, children.length])
+  return <>{children.slice(0, count)}</>
+}
+
 export const Stars = ({ score }: { score: number }) => (
   <span class='stars' aria-hidden='true'>
     {[1, 2, 3, 4, 5].map(index => (
       <Icon
         key={index}
         size={13}
-        name={score >= index * 2 - 0.3 ? 'star' : score >= index * 2 - 1.3 ? 'star-half' : 'star-outline'}
+        name={
+          score >= index * 2 - 0.3
+            ? 'star'
+            : score >= index * 2 - 1.3
+            ? 'star-half'
+            : 'star-outline'
+        }
       />
     ))}
   </span>
@@ -174,7 +215,13 @@ export const Section = ({
 )
 
 /** 中文名, 与不同的原名 */
-export function Title({ item, class: className = '' }: { item: { name: string; nameCN: string }; class?: string }) {
+export function Title({
+  item,
+  class: className = ''
+}: {
+  item: { name: string; nameCN: string }
+  class?: string
+}) {
   const title = titleOf(item)
   const original = titleOf({ name: item.name })
   return (
@@ -186,13 +233,21 @@ export function Title({ item, class: className = '' }: { item: { name: string; n
 }
 
 /** 过长的内容先收起 */
-export function Collapsible({ children, height = 120 }: { children: ComponentChildren; height?: number }) {
+export function Collapsible({
+  children,
+  height = 120
+}: {
+  children: ComponentChildren
+  height?: number
+}) {
   const content = useRef<HTMLDivElement>(null)
   const [isOverflow, setIsOverflow] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
 
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setIsOverflow(entry.contentRect.height > height + 24))
+    const observer = new ResizeObserver(([entry]) =>
+      setIsOverflow(entry.contentRect.height > height + 24)
+    )
     observer.observe(content.current!)
     return () => observer.disconnect()
   }, [height])
@@ -204,7 +259,11 @@ export function Collapsible({ children, height = 120 }: { children: ComponentChi
         <div ref={content}>{children}</div>
       </div>
       {isOverflow && (
-        <button class='collapsible-toggle' aria-label={isOpen ? '收起' : '展开'} onClick={() => setIsOpen(!isOpen)}>
+        <button
+          class='collapsible-toggle'
+          aria-label={isOpen ? '收起' : '展开'}
+          onClick={() => setIsOpen(!isOpen)}
+        >
           <Icon name={isOpen ? 'up' : 'down'} size={20} />
         </button>
       )}
@@ -249,11 +308,23 @@ export interface Option<T> {
   label: string
 }
 
-export function Segments<T>({ options, value, onChange }: { options: Option<T>[]; value: T; onChange: (value: T) => void }) {
+export function Segments<T>({
+  options,
+  value,
+  onChange
+}: {
+  options: Option<T>[]
+  value: T
+  onChange: (value: T) => void
+}) {
   return (
     <div class='segments'>
       {options.map(option => (
-        <button key={option.label} data-active={option.value === value} onClick={() => onChange(option.value)}>
+        <button
+          key={option.label}
+          data-active={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
           {option.label}
         </button>
       ))}
@@ -261,6 +332,20 @@ export function Segments<T>({ options, value, onChange }: { options: Option<T>[]
   )
 }
 
-export const Switch = ({ isOn, onChange, label }: { isOn: boolean; onChange: (isOn: boolean) => void; label: string }) => (
-  <button class='switch' role='switch' aria-checked={isOn} aria-label={label} onClick={() => onChange(!isOn)} />
+export const Switch = ({
+  isOn,
+  onChange,
+  label
+}: {
+  isOn: boolean
+  onChange: (isOn: boolean) => void
+  label: string
+}) => (
+  <button
+    class='switch'
+    role='switch'
+    aria-checked={isOn}
+    aria-label={label}
+    onClick={() => onChange(!isOn)}
+  />
 )

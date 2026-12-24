@@ -13,7 +13,14 @@ import {
 import { today } from './format'
 import { invalidate, mutate, peek } from './query'
 import { me } from './session'
-import type { Collected, CollectionType, Episode, EpisodeStatus, Interest, SubjectType } from './types'
+import type {
+  Collected,
+  CollectionType,
+  Episode,
+  EpisodeStatus,
+  Interest,
+  SubjectType
+} from './types'
 
 /** 进度页包含的条目类型 */
 export const DOING_TYPES: SubjectType[] = [2, 1, 6, 4]
@@ -38,7 +45,9 @@ const now = () => Math.floor(Date.now() / 1000)
 
 function updateDoing(id: number, patch: (item: Collected) => Collected) {
   DOING_TYPES.forEach(type =>
-    mutate<Collected[]>(doingKey(type), list => list.map(item => (item.subject.id === id ? patch(item) : item)))
+    mutate<Collected[]>(doingKey(type), list =>
+      list.map(item => (item.subject.id === id ? patch(item) : item))
+    )
   )
 }
 
@@ -72,7 +81,9 @@ export async function markEpisodes(id: number, episodeIds: number[], status: Epi
 /** 到指定章节为止的本篇全部标为看过 */
 export function markUntil(id: number, marks: MarkedEpisode[], target: Episode) {
   const ids = marks
-    .filter(({ episode, status }) => episode.type === 0 && episode.sort <= target.sort && status !== 2)
+    .filter(
+      ({ episode, status }) => episode.type === 0 && episode.sort <= target.sort && status !== 2
+    )
     .map(({ episode }) => episode.id)
   return ids.length ? markEpisodes(id, ids, 2) : Promise.resolve()
 }
@@ -83,7 +94,10 @@ export const nextEpisode = (marks?: MarkedEpisode[]) =>
 
 export const isAired = ({ airdate }: Episode) => !airdate || airdate <= today()
 
-export async function setBookProgress(id: number, progress: { epStatus?: number; volStatus?: number }) {
+export async function setBookProgress(
+  id: number,
+  progress: { epStatus?: number; volStatus?: number }
+) {
   const previous = peek<Interest | null>(interestKey(id)) || findDoing(id)
   setProgress(id, progress)
   try {
@@ -97,8 +111,11 @@ export async function setBookProgress(id: number, progress: { epStatus?: number;
   }
 }
 
-const findDoing = (id: number) =>
-  DOING_TYPES.flatMap(type => peek<Collected[]>(doingKey(type)) || []).find(item => item.subject.id === id)
+/** 在看列表中的收藏信息 */
+export const findDoing = (id: number) =>
+  DOING_TYPES.flatMap(type => peek<Collected[]>(doingKey(type)) || []).find(
+    item => item.subject.id === id
+  )
 
 export async function updateInterest(id: number, input: InterestInput & { type: CollectionType }) {
   await saveInterest(id, input)

@@ -48,7 +48,11 @@ function NoticeList() {
       {query.data && (
         <List items={query.data}>
           {(item: Notice) => (
-            <div key={item.id} class='item' onClick={() => item.url && openUrl(item.url, item.title)}>
+            <div
+              key={item.id}
+              class='item'
+              onClick={() => item.url && openUrl(item.url, item.title)}
+            >
               <span
                 onClick={event => {
                   event.stopPropagation()

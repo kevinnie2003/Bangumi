@@ -105,7 +105,7 @@ export function Characters({ id, title }: Props) {
   )
   return (
     <div class='screen'>
-      <Header title={<span>{title} 的角色</span>} />
+      <Header title={<span>角色 · {title}</span>} />
       <InfiniteList query={query}>
         {({ character, casts, type }) => (
           <MonoItem
@@ -113,7 +113,13 @@ export function Characters({ id, title }: Props) {
             kind='character'
             mono={character}
             note={[['', '主角', '配角', '客串'][type], character.info].filter(Boolean).join(' · ')}
-            extra={casts.length > 0 && <span class='small'>CV {casts.map(({ person }) => titleOf(person)).join('、')}</span>}
+            extra={
+              casts.length > 0 && (
+                <span class='small'>
+                  CV {casts.map(({ person }) => titleOf(person)).join('、')}
+                </span>
+              )
+            }
           />
         )}
       </InfiniteList>
@@ -132,7 +138,7 @@ export function Staff({ id, title }: Props) {
   )
   return (
     <div class='screen'>
-      <Header title={<span>{title} 的制作人员</span>} />
+      <Header title={<span>制作人员 · {title}</span>} />
       <InfiniteList query={query}>
         {({ staff, positions }) => (
           <MonoItem
@@ -151,8 +157,10 @@ export function Topics({ id, title }: Props) {
   const query = useInfinite(`topics|${id}`, offset => fetchSubjectTopics(id, offset))
   return (
     <div class='screen'>
-      <Header title={<span>{title} 的讨论</span>} />
-      <InfiniteList query={query}>{topic => <TopicItem key={topic.id} topic={topic} hasAvatar />}</InfiniteList>
+      <Header title={<span>讨论 · {title}</span>} />
+      <InfiniteList query={query}>
+        {topic => <TopicItem key={topic.id} topic={topic} hasAvatar />}
+      </InfiniteList>
     </div>
   )
 }
@@ -161,7 +169,7 @@ export function Reviews({ id, title }: Props) {
   const query = useInfinite(`reviews|${id}`, offset => fetchSubjectReviews(id, offset))
   return (
     <div class='screen'>
-      <Header title={<span>{title} 的评论</span>} />
+      <Header title={<span>评论 · {title}</span>} />
       <InfiniteList query={query}>
         {({ user, entry }) => <BlogItem key={entry.id} blog={entry} user={user} />}
       </InfiniteList>

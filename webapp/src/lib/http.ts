@@ -11,12 +11,11 @@ import {
 } from './protocol'
 
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly body: string,
-    url: string
-  ) {
-    super(HttpError.describe(status, body) + ` (${new URL(url).pathname})`)
+  readonly path: string
+
+  constructor(readonly status: number, readonly body: string, url: string) {
+    super(HttpError.describe(status, body))
+    this.path = new URL(url).pathname
   }
 
   private static describe(status: number, body: string) {
@@ -75,7 +74,7 @@ export async function proxied(url: string, options: RequestOptions = {}) {
   const target = `${PROXY_PREFIX}${protocol.slice(0, -1)}/${host}${pathname}${search}`
   const response = await send(url, target, { ...options, headers })
   if (response.headers.get(AUTH_REQUIRED_HEADER)) {
-    location.replace(AUTH_PATH)
+    location.replace(`${AUTH_PATH}?to=${encodeURIComponent(location.pathname)}`)
     // 等待页面跳转
     await new Promise(() => {})
   }

@@ -1,5 +1,11 @@
 /** 角色与人物 */
-import { fetchCharacterCasts, fetchMono, fetchPersonCasts, fetchPersonWorks, type MonoKind } from '../lib/api'
+import {
+  fetchCharacterCasts,
+  fetchMono,
+  fetchPersonCasts,
+  fetchPersonWorks,
+  type MonoKind
+} from '../lib/api'
 import { titleOf } from '../lib/format'
 import { useQuery } from '../lib/query'
 import { push } from '../lib/router'
@@ -37,7 +43,9 @@ export function Mono({ kind, id, title, cover }: Props) {
         <div class='mono-head'>
           <h2>
             {name}
-            {data && data.name !== name && <small class='sub'> {titleOf({ name: data.name })}</small>}
+            {data && data.name !== name && (
+              <small class='sub'> {titleOf({ name: data.name })}</small>
+            )}
           </h2>
           <Cover src={data?.images?.large || cover} width={190} ratio={1.35} isZoomable isEager />
         </div>
@@ -73,7 +81,9 @@ const ROLES = ['', '主角', '配角', '客串']
 function CharacterCasts({ id }: { id: number }) {
   const { data } = useQuery(`character-casts|${id}`, () => fetchCharacterCasts(id), { ttl: HOUR })
   if (!data?.data.length) return null
-  const persons = new Map(data.data.flatMap(item => item.casts.map(cast => [cast.person.id, cast.person] as const)))
+  const persons = new Map(
+    data.data.flatMap(item => item.casts.map(cast => [cast.person.id, cast.person] as const))
+  )
   return (
     <>
       <Section title='出演'>
@@ -119,7 +129,11 @@ function PersonWorks({ id }: { id: number }) {
         <Section title='参与作品'>
           <div class='hscroll'>
             {works.data.data.map(({ subject, positions }) => (
-              <SubjectCard key={subject.id} subject={subject} note={positions.map(({ type }) => type.cn).join('、')} />
+              <SubjectCard
+                key={subject.id}
+                subject={subject}
+                note={positions.map(({ type }) => type.cn).join('、')}
+              />
             ))}
           </div>
         </Section>

@@ -11,7 +11,8 @@ const LIMIT = 500
 
 const visits = persisted<Record<string, Visit>>('visits', {})
 
-export const visitOf = (kind: string, id: number): Visit | undefined => visits.value[`${kind}/${id}`]
+export const visitOf = (kind: string, id: number): Visit | undefined =>
+  visits.value[`${kind}/${id}`]
 
 export function recordVisit(kind: string, id: number, replies: number) {
   const next = { ...visits.value }

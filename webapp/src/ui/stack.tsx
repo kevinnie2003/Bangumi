@@ -101,32 +101,31 @@ function topPair() {
 
 const blur = () => (document.activeElement as HTMLElement | null)?.blur?.()
 
+/** 正在播放返回动画的页面 */
+let leaving = 0
+
 function dismiss(from: number) {
   const pair = topPair()
   if (!pair?.top || !pair.under) return
-  const { key, top, under } = pair
-  top.style.pointerEvents = 'none'
-  run(top, under, from, 1, () => {
-    stack.value = stack.value.filter(route => route.key !== key)
-    settle()
-  })
+  leaving = pair.key
+  pair.top.style.pointerEvents = 'none'
+  run(pair.top, pair.under, from, 1, navigator.flush)
 }
 
-let popping = 0
+/** 立即完成返回, 移除页面 */
+navigator.flush = () => {
+  if (!leaving) return
+  const key = leaving
+  leaving = 0
+  interrupt()
+  stack.value = stack.value.filter(route => route.key !== key)
+  settle()
+}
 
 navigator.pop = () => {
-  const pair = topPair()
-  if (!pair) return
+  navigator.flush()
+  if (!topPair()) return
   blur()
-  // 上一次返回的动画未结束时直接完成, 再返回下一层
-  if (transition && popping === pair.key) {
-    interrupt()
-    stack.value = stack.value.filter(route => route.key !== pair.key)
-    settle()
-    navigator.pop()
-    return
-  }
-  popping = pair.key
   dismiss(interrupt() ?? 0)
 }
 
@@ -263,7 +262,12 @@ export function Stack({ screens, children }: { screens: Screens; children: Compo
         {children}
       </Scene>
       {routes.map(route => (
-        <RouteScene key={route.key} route={route} screens={screens} isAnimated={isMounted.current} />
+        <RouteScene
+          key={route.key}
+          route={route}
+          screens={screens}
+          isAnimated={isMounted.current}
+        />
       ))}
       {routes.length > 0 && <Edge />}
     </div>

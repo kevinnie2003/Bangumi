@@ -8,7 +8,9 @@ const secure = (url: string) => url.replace(/^\/\//, 'https://').replace(/^http:
 
 /** 站内图片按需要的宽度取缩略图 */
 export function sized(url: string, width: number) {
-  const match = secure(url).match(/^(https:\/\/lain\.bgm\.tv)(?:\/r\/\d+(?:x\d+)?)?(\/pic\/(?:cover|crt|user)\/)[a-z](\/.*)$/)
+  const match = secure(url).match(
+    /^(https:\/\/lain\.bgm\.tv)(?:\/r\/\d+(?:x\d+)?)?(\/pic\/(?:cover|crt|user)\/)[a-z](\/.*)$/
+  )
   if (!match) return secure(url)
   const [, host, path, rest] = match
   const size = [100, 200, 400, 800].find(value => value >= width) || 800
@@ -26,7 +28,14 @@ interface CoverProps {
   isEager?: boolean
 }
 
-export function Cover({ src, width, ratio = 1.4, class: className = '', isZoomable, isEager }: CoverProps) {
+export function Cover({
+  src,
+  width,
+  ratio = 1.4,
+  class: className = '',
+  isZoomable,
+  isEager
+}: CoverProps) {
   const [isFailed, setIsFailed] = useState(false)
   useEffect(() => setIsFailed(false), [src])
   return (
@@ -44,10 +53,11 @@ export function Cover({ src, width, ratio = 1.4, class: className = '', isZoomab
     >
       {src && !isFailed && (
         <img
-          src={sized(src, width * 2)}
-          alt=''
+          // loading 须在 src 之前设置, 否则不会延迟加载
           loading={isEager ? 'eager' : 'lazy'}
           decoding='async'
+          src={sized(src, width * 2)}
+          alt=''
           onError={() => setIsFailed(true)}
         />
       )}
@@ -55,16 +65,25 @@ export function Cover({ src, width, ratio = 1.4, class: className = '', isZoomab
   )
 }
 
-export const Avatar = ({ src, size = 40, class: className = '' }: { src?: string; size?: number; class?: string }) => (
-  <Cover src={src} width={size} ratio={1} class={`avatar ${className}`} />
-)
+export const Avatar = ({
+  src,
+  size = 40,
+  class: className = ''
+}: {
+  src?: string
+  size?: number
+  class?: string
+}) => <Cover src={src} width={size} ratio={1} class={`avatar ${className}`} />
 
 /** 需要来源地址才能访问的图床经 Worker 转发 */
-const viaWorker = (url: string) => url.replace(/^https?:\/\//, scheme => `${IMAGE_PREFIX}${scheme.slice(0, -3)}/`)
+const viaWorker = (url: string) =>
+  url.replace(/^https?:\/\//, scheme => `${IMAGE_PREFIX}${scheme.slice(0, -3)}/`)
 
 /** 正文中的外部图片 */
 export function RemoteImage({ src, isShown }: { src: string; isShown: boolean }) {
-  const [state, setState] = useState<'hidden' | 'direct' | 'proxied' | 'failed'>(isShown ? 'direct' : 'hidden')
+  const [state, setState] = useState<'hidden' | 'direct' | 'proxied' | 'failed'>(
+    isShown ? 'direct' : 'hidden'
+  )
   const url = secure(src)
   if (!/^https:/.test(url)) return null
   if (state === 'hidden' || state === 'failed') {
@@ -85,10 +104,10 @@ export function RemoteImage({ src, isShown }: { src: string; isShown: boolean })
   return (
     <img
       class='bbcode-image'
-      src={target}
-      alt=''
       loading='lazy'
       decoding='async'
+      src={target}
+      alt=''
       onError={() => setState(state === 'direct' ? 'proxied' : 'failed')}
       onClick={event => {
         event.stopPropagation()
@@ -120,7 +139,13 @@ function Viewer({ src, onClose }: { src: string; onClose: () => void }) {
     let x = 0
     let y = 0
     let scale = 1
-    let start: { points: [number, number][]; x: number; y: number; scale: number; time: number } | null = null
+    let start: {
+      points: [number, number][]
+      x: number
+      y: number
+      scale: number
+      time: number
+    } | null = null
     let isMoved = false
     let lastTap = 0
     let tapTimer = 0
@@ -129,7 +154,10 @@ function Viewer({ src, onClose }: { src: string; onClose: () => void }) {
       const { style } = image.current!
       style.transition = isAnimated ? 'transform 0.25s' : 'none'
       style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
-      element.style.setProperty('--dim', String(scale > 1 ? 1 : Math.max(0.3, 1 - Math.abs(y) / 400)))
+      element.style.setProperty(
+        '--dim',
+        String(scale > 1 ? 1 : Math.max(0.3, 1 - Math.abs(y) / 400))
+      )
     }
     const clamp = () => {
       const limitX = Math.max(0, (image.current!.offsetWidth * scale - element.offsetWidth) / 2)
@@ -160,7 +188,10 @@ function Viewer({ src, onClose }: { src: string; onClose: () => void }) {
       const [toX, toY] = centerOf(points)
       if (points.length > 1) {
         isMoved = true
-        const next = Math.min(MAX_SCALE, Math.max(0.6, (start.scale * distanceOf(points)) / distanceOf(start.points)))
+        const next = Math.min(
+          MAX_SCALE,
+          Math.max(0.6, (start.scale * distanceOf(points)) / distanceOf(start.points))
+        )
         const ratio = next / start.scale
         const originX = fromX - element.offsetWidth / 2
         const originY = fromY - element.offsetHeight / 2
@@ -211,7 +242,14 @@ function Viewer({ src, onClose }: { src: string; onClose: () => void }) {
   return (
     <div ref={frame} class='viewer' data-closing={isClosing} onClick={close}>
       {!isLoaded && <span class='spinner' />}
-      <img ref={image} src={src} alt='' data-loaded={isLoaded} onLoad={() => setIsLoaded(true)} onError={() => setIsLoaded(true)} />
+      <img
+        ref={image}
+        src={src}
+        alt=''
+        data-loaded={isLoaded}
+        onLoad={() => setIsLoaded(true)}
+        onError={() => setIsLoaded(true)}
+      />
     </div>
   )
 }

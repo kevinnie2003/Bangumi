@@ -61,7 +61,10 @@ export function Say({ id, username }: { id: number; username: string }) {
           <div
             key={item.id}
             class='item'
-            onClick={() => item.creatorID !== me.value?.id && reply(item.creator && decode(item.creator.username))}
+            onClick={() =>
+              item.creatorID !== me.value?.id &&
+              reply(item.creator && decode(item.creator.username))
+            }
           >
             <span
               onClick={event => {

@@ -1,15 +1,40 @@
 /** 条目 */
 import { useCallback, useMemo, useRef, useState } from 'preact/hooks'
 import { fetchEpisodes, fetchSubject, fetchSubjectComments, type MarkedEpisode } from '../lib/api'
-import { fetchInterest, fetchMarkedEpisodes, interestKey, marksKey, setBookProgress } from '../lib/collect'
-import { COLLECTION_TYPES, compact, decode, SCORE_LABELS, statusLabel, titleOf, typeLabel } from '../lib/format'
+import {
+  fetchInterest,
+  fetchMarkedEpisodes,
+  findDoing,
+  interestKey,
+  marksKey,
+  setBookProgress
+} from '../lib/collect'
+import {
+  COLLECTION_TYPES,
+  compact,
+  decode,
+  SCORE_LABELS,
+  statusLabel,
+  titleOf,
+  typeLabel
+} from '../lib/format'
 import { mutate, useInfinite, useQuery } from '../lib/query'
 import { openUrl, push } from '../lib/router'
 import { me } from '../lib/session'
 import { settings } from '../lib/settings'
 import type { Interest, Subject as SubjectData, SubjectComment, SubjectHome } from '../lib/types'
 import { BBCode } from '../ui/bbcode'
-import { Collapsible, Empty, Header, IconButton, List, Section, Stars, Status } from '../ui/common'
+import {
+  Collapsible,
+  Empty,
+  Header,
+  IconButton,
+  List,
+  Progressive,
+  Section,
+  Stars,
+  Status
+} from '../ui/common'
 import { EpisodeGrid } from '../ui/episode-grid'
 import { Icon } from '../ui/icon'
 import { Cover, sized } from '../ui/image'
@@ -43,9 +68,11 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
       type: subject.type,
       title: name,
       tags: subject.tags.slice(0, 20).map(tag => tag.name),
-      interest: interest.data
+      interest: collected
     })
 
+  // 收藏信息返回前先用在看列表中的
+  const collected = interest.data === undefined ? findDoing(id) : interest.data
   const refresh = () => Promise.all([home.refresh(), interest.refresh()])
 
   return (
@@ -59,13 +86,23 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
             label='更多'
             onClick={() =>
               showMenu([
-                { label: '讨论版', icon: 'message', onSelect: () => push('Topics', { id, title: name }) },
-                { label: '全部吐槽', icon: 'list', onSelect: () => push('Comments', { id, title: name }) },
+                {
+                  label: '讨论版',
+                  icon: 'message',
+                  onSelect: () => push('Topics', { id, title: name })
+                },
+                {
+                  label: '全部吐槽',
+                  icon: 'list',
+                  onSelect: () => push('Comments', { id, title: name })
+                },
                 {
                   label: '复制链接',
                   icon: 'link',
                   onSelect: () => {
-                    navigator.clipboard.writeText(`https://bgm.tv/subject/${id}`).then(() => toast('已复制'), toastError)
+                    navigator.clipboard
+                      .writeText(`https://bgm.tv/subject/${id}`)
+                      .then(() => toast('已复制'), toastError)
                   }
                 },
                 {
@@ -80,7 +117,12 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
       />
       <Scroll
         onRefresh={refresh}
-        onScroll={top => screen.current!.style.setProperty('--solid', String(Math.min(1, Math.max(0, (top - 60) / 60))))}
+        onScroll={top =>
+          screen.current!.style.setProperty(
+            '--solid',
+            String(Math.min(1, Math.max(0, (top - 60) / 60)))
+          )
+        }
       >
         <div class='subject-hero'>
           {image && (
@@ -97,7 +139,9 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
                   {subject.name !== subject.nameCN && subject.nameCN ? decode(subject.name) : ''}
                 </p>
                 <p class='sub small'>
-                  {[subject.platform?.typeCN || typeLabel(subject.type), subject.airtime.date].filter(Boolean).join(' · ')}
+                  {[subject.platform?.typeCN || typeLabel(subject.type), subject.airtime.date]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
                 <HeroScore subject={subject} />
               </>
@@ -106,16 +150,22 @@ export function Subject({ id, title, cover }: { id: number; title?: string; cove
         </div>
         {subject && (
           <div class='subject-collect'>
-            <CollectButton interest={interest.data} subject={subject} onClick={openManage} />
+            <CollectButton
+              interest={collected}
+              isPending={!collected && interest.isLoading && !!me.value}
+              subject={subject}
+              onClick={openManage}
+            />
             <p class='sub small'>
               {COLLECTION_TYPES.map(
-                type => `${compact(subject.collection[type] || 0)}${statusLabel(type, subject.type)}`
+                type =>
+                  `${compact(subject.collection[type] || 0)}${statusLabel(type, subject.type)}`
               ).join(' / ')}
             </p>
           </div>
         )}
         {data && isReady ? (
-          <Body id={id} data={data} interest={interest.data} />
+          <Body id={id} data={data} interest={collected} />
         ) : (
           <Status {...home} data={data && !isReady ? undefined : data} />
         )}
@@ -142,15 +192,17 @@ function HeroScore({ subject: { rating } }: { subject: SubjectData }) {
 
 const CollectButton = ({
   interest,
+  isPending,
   subject,
   onClick
 }: {
   interest?: Interest | null
+  isPending: boolean
   subject: SubjectData
   onClick: () => void
 }) => (
   <button class='collect' data-active={!!interest} onClick={onClick}>
-    <span>{interest ? statusLabel(interest.type, subject.type) : '收藏'}</span>
+    <span>{interest ? statusLabel(interest.type, subject.type) : isPending ? '···' : '收藏'}</span>
     {!!interest?.rate && (
       <span class='row collect-rate'>
         {SCORE_LABELS[interest.rate]} <Stars score={interest.rate} />
@@ -159,11 +211,19 @@ const CollectButton = ({
   </button>
 )
 
-function Body({ id, data, interest }: { id: number; data: SubjectHome; interest?: Interest | null }) {
+function Body({
+  id,
+  data,
+  interest
+}: {
+  id: number
+  data: SubjectHome
+  interest?: Interest | null
+}) {
   const { subject, characters, staff, relations, recs, reviews, topics, indexes } = data
   const title = titleOf(subject)
   return (
-    <>
+    <Progressive>
       {interest?.comment && (
         <div class='my-comment'>
           <BBCode>{interest.comment}</BBCode>
@@ -190,7 +250,9 @@ function Body({ id, data, interest }: { id: number; data: SubjectHome; interest?
       {(subject.type === 2 || subject.type === 6 || subject.type === 3) && (
         <EpisodeSection id={id} data={data} interest={interest} />
       )}
-      {subject.type === 1 && interest && <BookSection id={id} subject={subject} interest={interest} />}
+      {subject.type === 1 && interest && (
+        <BookSection id={id} subject={subject} interest={interest} />
+      )}
       {subject.summary && (
         <Section title='简介'>
           <div class='text'>
@@ -207,7 +269,9 @@ function Body({ id, data, interest }: { id: number; data: SubjectHome; interest?
           </Collapsible>
         </div>
       </Section>
-      {subject.rating.total > 0 && !settings.value.isScoreHidden && <RatingSection subject={subject} />}
+      {subject.rating.total > 0 && !settings.value.isScoreHidden && (
+        <RatingSection subject={subject} />
+      )}
       {characters.length > 0 && (
         <Section title='角色' onMore={() => push('Characters', { id, title })}>
           <div class='hscroll'>
@@ -276,14 +340,14 @@ function Body({ id, data, interest }: { id: number; data: SubjectHome; interest?
         </Section>
       )}
       <CommentSection id={id} data={data} />
-    </>
+    </Progressive>
   )
 }
 
 export const Infobox = ({ items }: { items: SubjectData['infobox'] }) => (
   <dl class='infobox'>
     {items.map(({ key, values }) => {
-      const text = values.map(({ k, v }) => (k ? `${k} ${v}` : v)).filter(Boolean)
+      const text = values.filter(({ v }) => v).map(({ k, v }) => (k ? `${k} ${v}` : v))
       return (
         text.length > 0 && (
           <div key={key}>
@@ -309,7 +373,15 @@ export const Infobox = ({ items }: { items: SubjectData['infobox'] }) => (
   </dl>
 )
 
-function EpisodeSection({ id, data, interest }: { id: number; data: SubjectHome; interest?: Interest | null }) {
+function EpisodeSection({
+  id,
+  data,
+  interest
+}: {
+  id: number
+  data: SubjectHome
+  interest?: Interest | null
+}) {
   const { subject } = data
   const isCollected = !!interest
   const marked = useQuery(marksKey(id), () => fetchMarkedEpisodes(id), {
@@ -346,7 +418,15 @@ function EpisodeSection({ id, data, interest }: { id: number; data: SubjectHome;
   )
 }
 
-function BookSection({ id, subject, interest }: { id: number; subject: SubjectData; interest: Interest }) {
+function BookSection({
+  id,
+  subject,
+  interest
+}: {
+  id: number
+  subject: SubjectData
+  interest: Interest
+}) {
   const items = [
     { label: '话', key: 'epStatus' as const, total: subject.eps },
     { label: '卷', key: 'volStatus' as const, total: subject.volumes }
@@ -359,7 +439,11 @@ function BookSection({ id, subject, interest }: { id: number; subject: SubjectDa
       <div class='book-progress'>
         {items.map(({ label, key, total }) => (
           <div key={key} class='row'>
-            <button class='icon-button' aria-label={`减少一${label}`} onClick={() => save(key, interest[key] - 1)}>
+            <button
+              class='icon-button'
+              aria-label={`减少一${label}`}
+              onClick={() => save(key, interest[key] - 1)}
+            >
               <Icon name='minus' size={20} />
             </button>
             <input
@@ -377,7 +461,11 @@ function BookSection({ id, subject, interest }: { id: number; subject: SubjectDa
             <span class='sub'>
               / {total || '?'} {label}
             </span>
-            <button class='icon-button' aria-label={`增加一${label}`} onClick={() => save(key, interest[key] + 1)}>
+            <button
+              class='icon-button'
+              aria-label={`增加一${label}`}
+              onClick={() => save(key, interest[key] + 1)}
+            >
               <Icon name='plus' size={20} />
             </button>
           </div>
@@ -395,7 +483,10 @@ function RatingSection({ subject: { rating } }: { subject: SubjectData }) {
         {[...rating.count].reverse().map((count, index) => (
           <div key={index} class='chart-item'>
             <span class='sub'>{count ? compact(count) : ''}</span>
-            <i style={{ height: `${(count / max) * 80}px` }} data-active={Math.round(rating.score) === 10 - index} />
+            <i
+              style={{ height: `${(count / max) * 80}px` }}
+              data-active={Math.round(rating.score) === 10 - index}
+            />
             <span>{10 - index}</span>
           </div>
         ))}
@@ -408,9 +499,13 @@ function RatingSection({ subject: { rating } }: { subject: SubjectData }) {
 function CommentSection({ id, data }: { id: number; data: SubjectHome }) {
   const [isExpanded, setIsExpanded] = useState(false)
   const { type } = data.subject
-  const more = useInfinite<SubjectComment>(commentsKey(id), offset => fetchSubjectComments(id, offset), {
-    enabled: isExpanded
-  })
+  const more = useInfinite<SubjectComment>(
+    commentsKey(id),
+    offset => fetchSubjectComments(id, offset),
+    {
+      enabled: isExpanded
+    }
+  )
   const items = more.items || data.comments
 
   const handleLike = useCallback(
@@ -427,7 +522,12 @@ function CommentSection({ id, data }: { id: number; data: SubjectHome }) {
       ),
     [id]
   )
-  if (!items.length) return <Section title='吐槽'><Empty>还没有吐槽</Empty></Section>
+  if (!items.length)
+    return (
+      <Section title='吐槽'>
+        <Empty>还没有吐槽</Empty>
+      </Section>
+    )
 
   return (
     <Section title='吐槽' onMore={() => push('Comments', { id, title: titleOf(data.subject) })}>
@@ -442,11 +542,18 @@ function CommentSection({ id, data }: { id: number; data: SubjectHome }) {
   )
 }
 
-export function updateCommentReactions(id: number, commentId: number, reactions: SubjectComment['reactions']) {
+export function updateCommentReactions(
+  id: number,
+  commentId: number,
+  reactions: SubjectComment['reactions']
+) {
   const patch = (list: SubjectComment[]) =>
     list.map(item => (item.id === commentId ? { ...item, reactions } : item))
   mutate<SubjectHome>(homeKey(id), home => ({ ...home, comments: patch(home.comments) }))
   ;[0, 1, 2, 3, 4, 5].forEach(type =>
-    mutate<{ items: SubjectComment[] }>(`comments|${id}|${type}`, page => ({ ...page, items: patch(page.items) }))
+    mutate<{ items: SubjectComment[] }>(`comments|${id}|${type}`, page => ({
+      ...page,
+      items: patch(page.items)
+    }))
   )
 }

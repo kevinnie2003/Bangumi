@@ -22,7 +22,14 @@ export interface Routes {
   Say: { id: number; username: string }
   UserTimeline: { username: string; nickname?: string }
   Search: { keyword?: string }
-  Rank: { type?: number; year?: number; month?: number; sort?: string; tag?: string; title?: string }
+  Rank: {
+    type?: number
+    year?: number
+    month?: number
+    sort?: string
+    tag?: string
+    title?: string
+  }
   Calendar: undefined
   Indexes: undefined
   Index: { id: number; title?: string }
@@ -76,7 +83,9 @@ export function saveNavigation() {
   writeLocal('navigation', snapshot)
 }
 
-type Args<K extends RouteName> = undefined extends Routes[K] ? [params?: Routes[K]] : [params: Routes[K]]
+type Args<K extends RouteName> = undefined extends Routes[K]
+  ? [params?: Routes[K]]
+  : [params: Routes[K]]
 
 let lastPush = { id: '', time: 0 }
 
@@ -86,15 +95,17 @@ export function push<K extends RouteName>(name: K, ...[params]: Args<K>) {
   const time = Date.now()
   if (id === lastPush.id && time - lastPush.time < 600) return
   lastPush = { id, time }
+  navigator.flush()
   stack.value = [...stack.value, { key: nextKey++, name, params: params || {} }]
 }
 
-/** 由页面栈组件注册, 播放返回动画后移除页面 */
-export const navigator = { pop: () => {} }
+/** 由页面栈组件注册: pop 播放返回动画后移除页面, flush 立即完成未结束的返回 */
+export const navigator = { pop: () => {}, flush: () => {} }
 
 export const pop = () => navigator.pop()
 
 export function popToRoot() {
+  navigator.flush()
   stack.value = []
 }
 
@@ -138,7 +149,8 @@ export function openUrl(url: string, title?: string) {
     if (say) return push('Say', { username: say[1], id: Number(say[2]) })
     const [, kind, id] = path.match(/^\/(subject|character|person|index)\/(\d+)(?:[/?#]|$)/) || []
     if (kind === 'subject') return push('Subject', { id: Number(id), title })
-    if (kind === 'character' || kind === 'person') return push('Mono', { kind, id: Number(id), title })
+    if (kind === 'character' || kind === 'person')
+      return push('Mono', { kind, id: Number(id), title })
     if (kind === 'index') return push('Index', { id: Number(id), title })
     const user = path.match(/^\/user\/([^/?#]+)\/?(?:[?#]|$)/)
     if (user) return push('User', { username: user[1] })

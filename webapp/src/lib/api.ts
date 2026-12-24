@@ -1,6 +1,17 @@
 /** Bangumi 接口 */
 import { direct, ensureOk, HttpError, proxied, type RequestOptions } from './http'
-import { API, formhashOf, getFormhash, getToken, HOST, me, NEXT, renewToken, webRequest } from './session'
+import {
+  API,
+  formhashOf,
+  getFormhash,
+  resetFormhash,
+  getToken,
+  HOST,
+  me,
+  NEXT,
+  renewToken,
+  webRequest
+} from './session'
 import type {
   Blog,
   Collected,
@@ -162,14 +173,27 @@ export interface BrowseQuery {
 export const browseSubjects = (query: BrowseQuery) =>
   p1<Page<SlimSubject>>('/subjects', query as unknown as Query)
 
-export const searchSubjects = (keyword: string, type: SubjectType | 0, sort: string, offset: number) =>
-  p1<Page<SlimSubject>>('/search/subjects', { limit: 20, offset }, {
-    method: 'POST',
-    json: { keyword, sort, filter: type ? { type: [type] } : {} }
-  })
+export const searchSubjects = (
+  keyword: string,
+  type: SubjectType | 0,
+  sort: string,
+  offset: number
+) =>
+  p1<Page<SlimSubject>>(
+    '/search/subjects',
+    { limit: 20, offset },
+    {
+      method: 'POST',
+      json: { keyword, sort, filter: type ? { type: [type] } : {} }
+    }
+  )
 
 export const searchMonos = (kind: 'characters' | 'persons', keyword: string, offset: number) =>
-  p1<Page<SlimMono>>(`/search/${kind}`, { limit: 20, offset }, { method: 'POST', json: { keyword } })
+  p1<Page<SlimMono>>(
+    `/search/${kind}`,
+    { limit: 20, offset },
+    { method: 'POST', json: { keyword } }
+  )
 
 // ---------------------------------------------------------------- 收藏与进度
 
@@ -238,12 +262,15 @@ const fetchCollectionsP1 = async (
   type: CollectionType,
   offset: number
 ): Promise<Page<Collected>> => {
-  const { data, total } = await p1<Page<CollectedSubject>>(`/users/${username}/collections/subjects`, {
-    subjectType,
-    type,
-    limit: COLLECTIONS_LIMIT,
-    offset
-  })
+  const { data, total } = await p1<Page<CollectedSubject>>(
+    `/users/${username}/collections/subjects`,
+    {
+      subjectType,
+      type,
+      limit: COLLECTIONS_LIMIT,
+      offset
+    }
+  )
   return {
     total,
     data: data.map(({ interest, ...subject }) => ({
@@ -285,10 +312,12 @@ const fetchCollectionsV0 = async (
   type: CollectionType,
   offset: number
 ): Promise<Page<Collected>> => {
-  const { data, total } = await v0<Page<V0Collection>>(
-    `/users/${username}/collections`,
-    { subject_type: subjectType, type, limit: COLLECTIONS_LIMIT, offset }
-  ).catch(error => emptyWhenOverflow<V0Collection>(error))
+  const { data, total } = await v0<Page<V0Collection>>(`/users/${username}/collections`, {
+    subject_type: subjectType,
+    type,
+    limit: COLLECTIONS_LIMIT,
+    offset
+  }).catch(error => emptyWhenOverflow<V0Collection>(error))
   return { data: data.map(toCollected), total }
 }
 
@@ -319,15 +348,24 @@ export const fetchInterest = async (id: number): Promise<Interest | null> => {
   if (!user) return null
   return hedge(
     () => fetchInterestV0(user.username, id),
-    async () => (await p1<SlimSubject & { interest?: Interest }>(`/subjects/${id}`)).interest || null
+    async () =>
+      (await p1<SlimSubject & { interest?: Interest }>(`/subjects/${id}`)).interest || null
   )
 }
 
 const fetchInterestV0 = async (username: string, id: number): Promise<Interest | null> => {
   try {
     const data = await v0<V0Collection>(`/users/${username}/collections/${id}`)
-    const { type, rate, comment, tags, epStatus, volStatus, private: isPrivate, updatedAt } =
-      toCollected(data)
+    const {
+      type,
+      rate,
+      comment,
+      tags,
+      epStatus,
+      volStatus,
+      private: isPrivate,
+      updatedAt
+    } = toCollected(data)
     return { type, rate, comment, tags, epStatus, volStatus, private: isPrivate, updatedAt }
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) return null
@@ -349,8 +387,10 @@ export const saveInterest = (id: number, input: InterestInput) =>
   v0(`/users/-/collections/${id}`, undefined, { method: 'POST', json: input })
 
 /** 书籍的话数与卷数进度 */
-export const saveBookProgress = (id: number, input: Pick<InterestInput, 'ep_status' | 'vol_status'>) =>
-  v0(`/users/-/collections/${id}`, undefined, { method: 'PATCH', json: input })
+export const saveBookProgress = (
+  id: number,
+  input: Pick<InterestInput, 'ep_status' | 'vol_status'>
+) => v0(`/users/-/collections/${id}`, undefined, { method: 'PATCH', json: input })
 
 export async function removeInterest(id: number) {
   const response = await webRequest(`/subject/${id}/remove?gh=${await getFormhash()}`, {
@@ -379,13 +419,19 @@ export interface MarkedEpisode {
 
 /** 条目的章节与本人的观看状态 */
 export const fetchMarkedEpisodes = (id: number) =>
-  hedge(() => fetchMarkedEpisodesV0(id), () => fetchMarkedEpisodesP1(id))
+  hedge(
+    () => fetchMarkedEpisodesV0(id),
+    () => fetchMarkedEpisodesP1(id)
+  )
 
 const fetchMarkedEpisodesP1 = async (id: number): Promise<MarkedEpisode[]> =>
   (
-    await p1<Page<Episode & { collection?: { status: EpisodeStatus } }>>(`/subjects/${id}/episodes`, {
-      limit: 1000
-    })
+    await p1<Page<Episode & { collection?: { status: EpisodeStatus } }>>(
+      `/subjects/${id}/episodes`,
+      {
+        limit: 1000
+      }
+    )
   ).data.map(({ collection, ...episode }) => ({ episode, status: collection?.status || 0 }))
 
 const fetchMarkedEpisodesV0 = async (id: number): Promise<MarkedEpisode[]> => {
@@ -457,7 +503,14 @@ export const fetchPersonCasts = (id: number, offset = 0) =>
 
 // ---------------------------------------------------------------- 超展开
 
-export type RakuenType = 'all' | 'group' | 'my_group' | 'subject' | 'episode' | 'character' | 'person'
+export type RakuenType =
+  | 'all'
+  | 'group'
+  | 'my_group'
+  | 'subject'
+  | 'episode'
+  | 'character'
+  | 'person'
 
 export const fetchRakuen = (type: RakuenType) =>
   p1<Page<RakuenItem>>('/rakuen/topics', { type, limit: 100 })
@@ -484,14 +537,22 @@ interface CommentBase {
 
 type Comment = CommentBase & { replies: CommentBase[] }
 
-const toReplyBase = ({ user, ...comment }: CommentBase): ReplyBase => ({ ...comment, creator: user })
+const toReplyBase = ({ user, ...comment }: CommentBase): ReplyBase => ({
+  ...comment,
+  creator: user
+})
 
 const toReplies = (list: Comment[]): Reply[] =>
-  (list || []).map(item => ({ ...toReplyBase(item), replies: (item.replies || []).map(toReplyBase) }))
+  (list || []).map(item => ({
+    ...toReplyBase(item),
+    replies: (item.replies || []).map(toReplyBase)
+  }))
 
 const infoText = (infobox: InfoboxItem[]) =>
   infobox
-    .map(({ key, values }) => `${key}: ${values.map(({ k, v }) => (k ? `${k} ${v}` : v)).join('、')}`)
+    .map(
+      ({ key, values }) => `${key}: ${values.map(({ k, v }) => (k ? `${k} ${v}` : v)).join('、')}`
+    )
     .join('\n')
 
 /** 帖子、章节讨论、角色人物讨论、日志统一为同一结构 */
@@ -587,23 +648,40 @@ const REPLY_PATH: Record<TopicKind, string> = {
 }
 
 /** 提交网页表单, 校验码失效时更新后重试一次 */
-async function submitForm(path: string, form: Record<string, string | number>) {
-  const attempt = async (formhash: string) => {
-    const response = await webRequest(path, {
-      form: { ...form, formhash, submit: 'submit' },
-      headers: { Accept: 'application/json, text/javascript, */*; q=0.01' }
-    })
-    const text = await response.text()
+interface SubmitResult {
+  status?: string
+  message?: string
+}
+
+/**
+ * 提交网页表单
+ * 仅在服务器明确拒绝时更换校验码重试一次; 结果不明时内容可能已提交, 不重试
+ */
+async function submit(send: (formhash: string) => Promise<Response>) {
+  const attempt = async (formhash: string): Promise<SubmitResult> => {
+    const response = await send(formhash)
+    const text = response.ok ? await response.text() : ''
     try {
-      return JSON.parse(text) as { status?: string; message?: string }
+      return JSON.parse(text)
     } catch {
-      return { status: '', message: '' }
+      resetFormhash()
+      throw new Error('没有收到提交结果, 请刷新确认后再试')
     }
   }
   let result = await attempt(await getFormhash())
-  if (result.status !== 'ok') result = await attempt(await getFormhash(true))
+  if (result.status !== 'ok') {
+    resetFormhash()
+    result = await attempt(await getFormhash())
+  }
   if (result.status !== 'ok') throw new Error(result.message || '提交失败, 请稍后再试')
 }
+
+const ACCEPT_JSON = { Accept: 'application/json, text/javascript, */*; q=0.01' }
+
+const submitForm = (path: string, form: Record<string, string | number>) =>
+  submit(formhash =>
+    webRequest(path, { form: { ...form, formhash, submit: 'submit' }, headers: ACCEPT_JSON })
+  )
 
 export interface ReplyTarget {
   /** 所在楼层的回复 */
@@ -621,7 +699,8 @@ const quote = ({ creator, content }: ReplyBase) => {
 
 export const submitReply = (kind: TopicKind, id: number, content: string, target?: ReplyTarget) =>
   submitForm(`/${REPLY_PATH[kind]}/${id}/new_reply?ajax=1`, {
-    content: target && target.reply.id !== target.floor.id ? quote(target.reply) + content : content,
+    content:
+      target && target.reply.id !== target.floor.id ? quote(target.reply) + content : content,
     related_photo: 0,
     lastview: Math.floor(Date.now() / 1000),
     ...(target && {
@@ -637,18 +716,13 @@ export type LikeKind = 'group' | 'subject' | 'ep' | 'comment' | 'say'
 const LIKE_TYPE: Record<LikeKind, number> = { group: 8, subject: 10, ep: 11, comment: 40, say: 50 }
 
 /** 贴贴, 对已选中的表情再次提交为取消 */
-export async function submitLike(kind: LikeKind, mainId: number, id: number, value: number) {
-  const attempt = async (formhash: string) => {
-    const response = await webRequest(
+export const submitLike = (kind: LikeKind, mainId: number, id: number, value: number) =>
+  submit(formhash =>
+    webRequest(
       `/like?type=${LIKE_TYPE[kind]}&main_id=${mainId}&id=${id}&value=${value}&gh=${formhash}&ajax=1`,
-      { headers: { Accept: 'application/json, text/javascript, */*; q=0.01' } }
+      { headers: ACCEPT_JSON }
     )
-    return (await response.text()).includes('"ok"')
-  }
-  if (await attempt(await getFormhash())) return
-  if (await attempt(await getFormhash(true))) return
-  throw new Error('操作失败, 请稍后再试')
-}
+  )
 
 // ---------------------------------------------------------------- 时间胶囊
 
@@ -684,17 +758,12 @@ export const submitSayReply = (id: number, content: string) =>
 
 export const fetchUser = (username: string) => p1<UserDetail>(`/users/${username}`)
 
-export const fetchFriends = async (username: string, offset: number): Promise<Page<User>> => {
-  const { data, total } = await p1<Page<{ user: User }>>(`/users/${username}/friends`, {
-    limit: 50,
-    offset
-  })
-  return { data: data.map(item => item.user), total }
-}
+export const fetchFriends = (username: string, offset: number) =>
+  p1<Page<User>>(`/users/${username}/friends`, { limit: 50, offset })
 
 // ---------------------------------------------------------------- 目录
 
-export const fetchIndexes = (order: 'updated' | 'collects', offset: number) =>
+export const fetchIndexes = (order: 'latest' | 'hot', offset: number) =>
   p1<Page<SlimIndex>>('/indexes', { order, limit: 30, offset })
 
 export const fetchIndex = (id: number) => p1<Index>(`/indexes/${id}`)

@@ -11,9 +11,13 @@ import { InfiniteList } from './subject-lists'
 
 export function Group({ name, title }: { name: string; title?: string }) {
   const group = useQuery(`group|${name}`, () => fetchGroup(name), { ttl: 60 * 60 * 1000 })
-  const topics = useInfinite<Topic>(`group-topics|${name}`, offset => fetchTopicsOfGroup(name, offset), {
-    ttl: 60 * 1000
-  })
+  const topics = useInfinite<Topic>(
+    `group-topics|${name}`,
+    offset => fetchTopicsOfGroup(name, offset),
+    {
+      ttl: 60 * 1000
+    }
+  )
   const { data } = group
   return (
     <div class='screen'>

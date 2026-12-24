@@ -2,7 +2,16 @@
 import { memo } from 'preact/compat'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fetchMarkedEpisodes, fetchUnreadCount } from '../lib/api'
-import { doingKey, fetchDoing, isAired, markEpisodes, marksKey, nextEpisode, setBookProgress, watchedCount } from '../lib/collect'
+import {
+  doingKey,
+  fetchDoing,
+  isAired,
+  markEpisodes,
+  marksKey,
+  nextEpisode,
+  setBookProgress,
+  watchedCount
+} from '../lib/collect'
 import { titleOf, typeLabel } from '../lib/format'
 import { airTime, useOnAir, weekdayOf } from '../lib/onair'
 import { useQuery } from '../lib/query'
@@ -47,14 +56,19 @@ export const unreadKey = 'unread'
 
 function Notify() {
   const isActive = useContext(ActiveContext)
-  const { data, refresh } = useQuery(unreadKey, fetchUnreadCount, { ttl: 60 * 1000, enabled: !!me.value })
+  const { data, refresh } = useQuery(unreadKey, fetchUnreadCount, {
+    ttl: 60 * 1000,
+    enabled: !!me.value
+  })
   useEffect(() => {
     if (!isActive || !me.value) return
     const check = () => document.visibilityState === 'visible' && refresh()
     const timer = setInterval(check, 3 * 60 * 1000)
     return () => clearInterval(timer)
   }, [isActive, me.value?.username])
-  return <IconButton name='mail' label='电波提醒' badge={data?.count} onClick={() => push('Notices')} />
+  return (
+    <IconButton name='mail' label='电波提醒' badge={data?.count} onClick={() => push('Notices')} />
+  )
 }
 
 const Guest = () => (
@@ -115,7 +129,9 @@ function DoingList({ items, status }: DoingListProps) {
   const list = useMemo(() => {
     const text = keyword.trim().toLowerCase()
     const matched = text
-      ? items.filter(({ subject }) => `${subject.nameCN} ${subject.name}`.toLowerCase().includes(text))
+      ? items.filter(({ subject }) =>
+          `${subject.nameCN} ${subject.name}`.toLowerCase().includes(text)
+        )
       : items
     const weekday = weekdayOf(Date.now())
     const orderOf = ({ subject }: Collected) => {
@@ -198,8 +214,16 @@ const Card = memo(({ item, airAt }: { item: Collected; airAt?: number }) => {
     if (!next) return
     try {
       await markEpisodes(subject.id, [next.id], 2)
-      const isLast = marks.data!.filter(({ episode }) => episode.type === 0).pop()?.episode.id === next.id
-      if (isLast) manage({ id: subject.id, type: subject.type, title, tags: subject.tags, interest: { ...item, type: 2 } })
+      const isLast =
+        marks.data!.filter(({ episode }) => episode.type === 0).pop()?.episode.id === next.id
+      if (isLast)
+        manage({
+          id: subject.id,
+          type: subject.type,
+          title,
+          tags: subject.tags,
+          interest: { ...item, type: 2 }
+        })
     } catch (error) {
       toastError(error)
     }
@@ -207,7 +231,10 @@ const Card = memo(({ item, airAt }: { item: Collected; airAt?: number }) => {
 
   return (
     <article ref={card} class='card'>
-      <div class='row card-main' onClick={() => push('Subject', { id: subject.id, title, cover: subject.cover })}>
+      <div
+        class='row card-main'
+        onClick={() => push('Subject', { id: subject.id, title, cover: subject.cover })}
+      >
         <Cover src={subject.cover} width={80} />
         <div class='item-body'>
           <div class='row gap'>
@@ -215,16 +242,20 @@ const Card = memo(({ item, airAt }: { item: Collected; airAt?: number }) => {
             {isToday && <span class='tag tag-main'>今天 {airTime(airAt)}</span>}
           </div>
           <div class='sub small'>
-            {subject.type === 4 ? [subject.date, typeLabel(4)].filter(Boolean).join(' · ') : typeLabel(subject.type)}
+            {subject.type === 4
+              ? [subject.date, typeLabel(4)].filter(Boolean).join(' · ')
+              : typeLabel(subject.type)}
             {item.rate ? ` · 我的评分 ${item.rate}` : ''}
           </div>
-          <div
-            class='card-actions'
-            onClick={event => event.stopPropagation()}
-          >
+          <div class='card-actions' onClick={event => event.stopPropagation()}>
             {hasEpisodes && (
-              <button class='card-progress' onClick={() => setIsOpen(!isOpen)} aria-label='展开章节'>
-                <strong>{epStatus}</strong> / {total || '?'} <Icon name={isOpen ? 'down' : 'right'} size={18} />
+              <button
+                class='card-progress'
+                onClick={() => setIsOpen(!isOpen)}
+                aria-label='展开章节'
+              >
+                <strong>{epStatus}</strong> / {total || '?'}{' '}
+                <Icon name={isOpen ? 'down' : 'right'} size={18} />
               </button>
             )}
             {subject.type === 1 && (
@@ -243,14 +274,18 @@ const Card = memo(({ item, airAt }: { item: Collected; airAt?: number }) => {
                 <button
                   class='card-next'
                   aria-label='读完一话'
-                  onClick={() => setBookProgress(subject.id, { epStatus: epStatus + 1 }).catch(toastError)}
+                  onClick={() =>
+                    setBookProgress(subject.id, { epStatus: epStatus + 1 }).catch(toastError)
+                  }
                 >
                   <Icon name='check-circle' size={22} /> 话
                 </button>
                 <button
                   class='card-next'
                   aria-label='读完一卷'
-                  onClick={() => setBookProgress(subject.id, { volStatus: volStatus + 1 }).catch(toastError)}
+                  onClick={() =>
+                    setBookProgress(subject.id, { volStatus: volStatus + 1 }).catch(toastError)
+                  }
                 >
                   <Icon name='check-circle' size={22} /> 卷
                 </button>

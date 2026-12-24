@@ -102,8 +102,23 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
-export const Icon = ({ name, size = 24, class: className }: { name: IconName; size?: number; class?: string }) => (
-  <svg class={className} width={size} height={size} viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'>
+export const Icon = ({
+  name,
+  size = 24,
+  class: className
+}: {
+  name: IconName
+  size?: number
+  class?: string
+}) => (
+  <svg
+    class={className}
+    width={size}
+    height={size}
+    viewBox='0 0 24 24'
+    fill='currentColor'
+    aria-hidden='true'
+  >
     <path d={PATHS[name]} />
   </svg>
 )

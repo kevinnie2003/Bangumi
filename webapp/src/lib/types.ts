@@ -265,7 +265,14 @@ export interface RakuenItem {
   creator?: User
   group?: SlimGroup
   subject?: SlimSubject
-  episode?: { id: number; sort: number; type: number; name: string; nameCN: string; comment: number }
+  episode?: {
+    id: number
+    sort: number
+    type: number
+    name: string
+    nameCN: string
+    comment: number
+  }
   images?: Images
 }
 
@@ -375,6 +382,12 @@ export interface Thread {
   /** 一楼在接口中的回复 ID, 仅帖子有 */
   mainId?: number
   mainReactions?: Reaction[]
-  parent?: { title: string; image?: string; subject?: SlimSubject; group?: SlimGroup; blogTags?: string[] }
+  parent?: {
+    title: string
+    image?: string
+    subject?: SlimSubject
+    group?: SlimGroup
+    blogTags?: string[]
+  }
   episode?: Episode
 }

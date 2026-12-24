@@ -224,4 +224,20 @@ test('访问口令: 未通过时不转发, 通过后放行', async () => {
 
   const headers = { cookie: cookie.split(';')[0] }
   assert.equal((await request('/_proxy/https/bgm.tv/', { env, headers })).status, 200)
+
+  // 返回来源页面, 不接受站外地址
+  const locationOf = async to =>
+    (
+      await request(`/_auth?to=${encodeURIComponent(to)}`, {
+        env,
+        app: false,
+        method: 'POST',
+        body: new URLSearchParams({ password: 'p@ss' })
+      })
+    ).headers.get('location')
+  assert.equal(passed.headers.get('location'), '/')
+  assert.equal(await locationOf('/next/'), '/next/')
+  for (const to of ['//evil.example/', 'https://evil.example/', '/\\evil.example/', '/next']) {
+    assert.equal(await locationOf(to), '/')
+  }
 })

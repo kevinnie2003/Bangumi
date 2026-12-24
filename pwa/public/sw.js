@@ -76,7 +76,8 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (/^\/(_proxy|_image|_frame)\/|^\/_(auth|ics)/.test(url.pathname)) return
+  // next/ 为 webapp/ 的页面, 有自己的 Service Worker
+  if (/^\/(_proxy|_image|_frame|next)\/|^\/_(auth|ics)/.test(url.pathname)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request))

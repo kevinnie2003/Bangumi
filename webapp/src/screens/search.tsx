@@ -54,7 +54,9 @@ export function Search({ keyword: initial = '' }: { keyword?: string }) {
     }
     setText(next)
     setKeyword(next)
-    history.value = { list: [next, ...history.value.list.filter(item => item !== next)].slice(0, 20) }
+    history.value = {
+      list: [next, ...history.value.list.filter(item => item !== next)].slice(0, 20)
+    }
   }
 
   return (
@@ -134,7 +136,12 @@ export function Search({ keyword: initial = '' }: { keyword?: string }) {
       {!keyword ? (
         <History onSelect={submit} />
       ) : typeof category === 'number' ? (
-        <SubjectResults key={`${keyword}|${category}|${sort}`} keyword={keyword} type={category} sort={sort} />
+        <SubjectResults
+          key={`${keyword}|${category}|${sort}`}
+          keyword={keyword}
+          type={category}
+          sort={sort}
+        />
       ) : (
         <MonoResults key={`${keyword}|${category}`} keyword={keyword} kind={category} />
       )}
@@ -166,7 +173,15 @@ function History({ onSelect }: { onSelect: (keyword: string) => void }) {
   )
 }
 
-function SubjectResults({ keyword, type, sort }: { keyword: string; type: SubjectType | 0; sort: string }) {
+function SubjectResults({
+  keyword,
+  type,
+  sort
+}: {
+  keyword: string
+  type: SubjectType | 0
+  sort: string
+}) {
   const query = useInfinite<SlimSubject>(`search|${type}|${sort}|${keyword}`, offset =>
     searchSubjects(keyword, type, sort, offset)
   )
@@ -178,7 +193,9 @@ function SubjectResults({ keyword, type, sort }: { keyword: string; type: Subjec
 }
 
 function MonoResults({ keyword, kind }: { keyword: string; kind: 'characters' | 'persons' }) {
-  const query = useInfinite<SlimMono>(`search|${kind}|${keyword}`, offset => searchMonos(kind, keyword, offset))
+  const query = useInfinite<SlimMono>(`search|${kind}|${keyword}`, offset =>
+    searchMonos(kind, keyword, offset)
+  )
   return (
     <InfiniteList query={query} empty='没有找到相关结果'>
       {(mono: SlimMono) => (

@@ -24,10 +24,18 @@ const season = () => {
 const MENU: { label: string; icon: IconName; open: () => void }[] = [
   { label: '排行榜', icon: 'chart', open: () => push('Rank', { type: 2 }) },
   { label: '每日放送', icon: 'calendar', open: () => push('Calendar') },
-  { label: '新番', icon: 'star-outline', open: () => push('Rank', { type: 2, sort: 'collects', title: '新番', ...season() }) },
+  {
+    label: '新番',
+    icon: 'star-outline',
+    open: () => push('Rank', { type: 2, sort: 'collects', title: '新番', ...season() })
+  },
   { label: '搜索', icon: 'search', open: () => push('Search', {}) },
   { label: '目录', icon: 'folder', open: () => push('Indexes') },
-  { label: '热门', icon: 'heart-outline', open: () => push('Rank', { type: 2, sort: 'trends', title: '热门' }) },
+  {
+    label: '热门',
+    icon: 'heart-outline',
+    open: () => push('Rank', { type: 2, sort: 'trends', title: '热门' })
+  },
   {
     label: '好友',
     icon: 'account',
@@ -99,7 +107,9 @@ function Today({ calendar }: { calendar: ReturnType<typeof useCalendar> }) {
             <SubjectCard
               key={subject.id}
               subject={subject}
-              note={[airTime(onAir?.[subject.id]), `${compact(count)} 人`].filter(Boolean).join(' · ')}
+              note={[airTime(onAir?.[subject.id]), `${compact(count)} 人`]
+                .filter(Boolean)
+                .join(' · ')}
             />
           ))}
         </div>
@@ -114,7 +124,10 @@ function Today({ calendar }: { calendar: ReturnType<typeof useCalendar> }) {
 function Trending({ type, label, version }: { type: SubjectType; label: string; version: number }) {
   const element = useRef<HTMLDivElement>(null)
   const [isNear, setIsNear] = useState(false)
-  const query = useQuery(`trending|${type}`, () => fetchTrending(type), { ttl: HOUR, enabled: isNear })
+  const query = useQuery(`trending|${type}`, () => fetchTrending(type), {
+    ttl: HOUR,
+    enabled: isNear
+  })
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -134,7 +147,10 @@ function Trending({ type, label, version }: { type: SubjectType; label: string; 
 
   return (
     <div ref={element} class='trending'>
-      <Section title={label} onMore={() => push('Rank', { type, sort: 'trends', title: `热门${label}` })}>
+      <Section
+        title={label}
+        onMore={() => push('Rank', { type, sort: 'trends', title: `热门${label}` })}
+      >
         {query.data ? (
           <div class='hscroll'>
             {query.data.data.map(({ subject, count }) => (

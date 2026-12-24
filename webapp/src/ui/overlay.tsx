@@ -163,7 +163,8 @@ export function toast(text: string) {
   message.value = { text, key: Date.now() }
 }
 
-export const toastError = (error: unknown) => toast(error instanceof Error ? error.message : String(error))
+export const toastError = (error: unknown) =>
+  toast(error instanceof Error ? error.message : String(error))
 
 export function Toast() {
   const { value } = message
@@ -172,9 +173,11 @@ export function Toast() {
     const timer = setTimeout(() => (message.value = null), 2400)
     return () => clearTimeout(timer)
   }, [value])
-  return value && (
-    <div key={value.key} class='toast' role='status'>
-      {value.text}
-    </div>
+  return (
+    value && (
+      <div key={value.key} class='toast' role='status'>
+        {value.text}
+      </div>
+    )
   )
 }

@@ -1,7 +1,15 @@
 /** 时光机: 本人为底部标签页, 他人为单独页面 */
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { fetchAllCollections, fetchCollections, fetchUser } from '../lib/api'
-import { COLLECTION_TYPES, decode, formatDate, statusLabel, SUBJECT_TYPES, titleOf, typeLabel } from '../lib/format'
+import {
+  COLLECTION_TYPES,
+  decode,
+  formatDate,
+  statusLabel,
+  SUBJECT_TYPES,
+  titleOf,
+  typeLabel
+} from '../lib/format'
 import { useInfinite, useQuery } from '../lib/query'
 import { openUrl, pop, push } from '../lib/router'
 import { me, session } from '../lib/session'
@@ -31,7 +39,10 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'score', label: '站内评分' }
 ]
 
-const lastFilter = persisted<{ type: SubjectType; status: CollectionType }>('profile', { type: 2, status: 3 })
+const lastFilter = persisted<{ type: SubjectType; status: CollectionType }>('profile', {
+  type: 2,
+  status: 3
+})
 
 export function Profile({ username, nickname, avatar }: Props) {
   const own = me.value
@@ -59,7 +70,11 @@ export function Profile({ username, nickname, avatar }: Props) {
   )
 }
 
-function ProfileContent({ username, nickname, avatar }: Required<Pick<Props, 'username' | 'nickname'>> & Props) {
+function ProfileContent({
+  username,
+  nickname,
+  avatar
+}: Required<Pick<Props, 'username' | 'nickname'>> & Props) {
   const isTab = useContext(TabContext) !== null
   const [filter, setFilter] = useState(lastFilter.value)
   const [sort, setSort] = useState<Sort>('time')
@@ -83,7 +98,10 @@ function ProfileContent({ username, nickname, avatar }: Required<Pick<Props, 'us
     if (scroller.current!.scrollTop > top) scroller.current!.scrollTop = top
     if (direction) {
       panel.current!.querySelector('.profile-list')!.animate(
-        [{ transform: `translateX(${direction * 24}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        [
+          { transform: `translateX(${direction * 24}%)`, opacity: 0 },
+          { transform: 'none', opacity: 1 }
+        ],
         { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
       )
     }
@@ -108,7 +126,9 @@ function ProfileContent({ username, nickname, avatar }: Required<Pick<Props, 'us
 
   const tags = useMemo(() => {
     const counts = new Map<string, number>()
-    all.data?.forEach(item => item.tags.forEach(value => counts.set(value, (counts.get(value) || 0) + 1)))
+    all.data?.forEach(item =>
+      item.tags.forEach(value => counts.set(value, (counts.get(value) || 0) + 1))
+    )
     return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 60)
   }, [all.data])
 
@@ -191,7 +211,13 @@ function ProfileContent({ username, nickname, avatar }: Required<Pick<Props, 'us
             >
               <Icon name='sort' size={16} /> {SORTS.find(item => item.value === sort)!.label}
             </button>
-            <TagPill tag={tag} tags={tags} isLoading={isLocal && all.isLoading} onLoad={all.refresh} onChange={setTag} />
+            <TagPill
+              tag={tag}
+              tags={tags}
+              isLoading={isLocal && all.isLoading}
+              onLoad={all.refresh}
+              onChange={setTag}
+            />
             <button
               class='pill'
               aria-label='搜索收藏'
@@ -296,7 +322,11 @@ function TagPill({ tag, tags, isLoading, onLoad, onChange }: TagPillProps) {
 
   return (
     <button class='pill' data-active={!!tag} disabled={isPending} onClick={open}>
-      {isPending || isLoading ? <span class='spinner spinner-small' /> : <Icon name='tag' size={16} />}
+      {isPending || isLoading ? (
+        <span class='spinner spinner-small' />
+      ) : (
+        <Icon name='tag' size={16} />
+      )}
       {tag || '标签'}
     </button>
   )
@@ -332,10 +362,18 @@ function Hero({ username, nickname, avatar, user, isTab }: HeroProps) {
         {isTab ? (
           <IconButton name='settings' label='设置' onClick={() => push('Settings')} />
         ) : (
-          <IconButton name='external' label='在浏览器中打开' onClick={() => window.open(`https://bgm.tv/user/${username}`, '_blank', 'noopener')} />
+          <IconButton
+            name='external'
+            label='在浏览器中打开'
+            onClick={() => window.open(`https://bgm.tv/user/${username}`, '_blank', 'noopener')}
+          />
         )}
       </div>
-      <button class='profile-avatar' aria-label='查看头像' onClick={() => avatar && viewImage(avatar)}>
+      <button
+        class='profile-avatar'
+        aria-label='查看头像'
+        onClick={() => avatar && viewImage(avatar)}
+      >
         <Avatar src={avatar} size={84} class='avatar-round' />
       </button>
       <strong class='profile-name'>
@@ -379,7 +417,11 @@ function About({ user }: { user: UserDetail }) {
       {user.networkServices.length > 0 && (
         <div class='tags center-items'>
           {user.networkServices.map(({ title, account, color, url }) => (
-            <button key={title + account} class='service' onClick={() => url && openUrl(url + account)}>
+            <button
+              key={title + account}
+              class='service'
+              onClick={() => url && openUrl(url + account)}
+            >
               <b style={{ background: color }}>{title}</b> {account}
             </button>
           ))}
@@ -395,13 +437,19 @@ const CollectedItem = ({ item }: { item: Collected }) => {
   return (
     <div
       class='item item-subject'
-      onClick={() => push('Subject', { id: subject.id, title: titleOf(subject), cover: subject.cover })}
+      onClick={() =>
+        push('Subject', { id: subject.id, title: titleOf(subject), cover: subject.cover })
+      }
     >
       <Cover src={subject.cover} width={84} ratio={subject.type === 3 ? 1 : 1.4} />
       <div class='item-body'>
         <Title item={subject} class='clamp-2' />
         <p class='sub small'>
-          {[subject.eps ? `${subject.eps}话` : '', subject.date, subject.score ? `${subject.score}分` : '']
+          {[
+            subject.eps ? `${subject.eps}话` : '',
+            subject.date,
+            subject.score ? `${subject.score}分` : ''
+          ]
             .filter(Boolean)
             .join(' / ')}
         </p>
@@ -420,7 +468,9 @@ const CollectedItem = ({ item }: { item: Collected }) => {
 const GridItem = ({ item: { subject, rate } }: { item: Collected }) => (
   <button
     class='grid-item'
-    onClick={() => push('Subject', { id: subject.id, title: titleOf(subject), cover: subject.cover })}
+    onClick={() =>
+      push('Subject', { id: subject.id, title: titleOf(subject), cover: subject.cover })
+    }
   >
     <Cover src={subject.cover} width={82} ratio={subject.type === 3 ? 1 : 1.4} />
     <span class='clamp-2'>{titleOf(subject)}</span>
@@ -441,7 +491,8 @@ function useSwipe(target: { current: HTMLElement | null }, onSwipe: (direction: 
     const handleStart = (event: TouchEvent) => {
       const { clientX: x, clientY: y } = event.touches[0]
       const isScrollable = (event.target as Element).closest('.pills, .hscroll, input')
-      start = event.touches.length > 1 || x < 24 || isScrollable ? null : { x, y, time: event.timeStamp }
+      start =
+        event.touches.length > 1 || x < 24 || isScrollable ? null : { x, y, time: event.timeStamp }
     }
     const handleEnd = (event: TouchEvent) => {
       if (!start) return

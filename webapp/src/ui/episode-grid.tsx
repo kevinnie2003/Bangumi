@@ -13,7 +13,12 @@ const PAGE_SIZE = 100
 
 const GROUPS = ['', 'SP', 'OP', 'ED', 'PV', 'MAD', '其他']
 
-export function showEpisodeMenu(subjectId: number, marks: MarkedEpisode[], { episode, status }: MarkedEpisode, canMark: boolean) {
+export function showEpisodeMenu(
+  subjectId: number,
+  marks: MarkedEpisode[],
+  { episode, status }: MarkedEpisode,
+  canMark: boolean
+) {
   const mark = (next: EpisodeStatus) => () => {
     if (requireLogin()) markEpisodes(subjectId, [episode.id], next).catch(toastError)
   }
@@ -24,14 +29,20 @@ export function showEpisodeMenu(subjectId: number, marks: MarkedEpisode[], { epi
   showMenu(
     [
       canMark && status !== 2 && { label: '看过', icon: 'check', onSelect: mark(2) },
-      canMark && episode.type === 0 && { label: `看到第 ${episode.sort} 话`, icon: 'check-circle', onSelect: until },
+      canMark &&
+        episode.type === 0 && {
+          label: `看到第 ${episode.sort} 话`,
+          icon: 'check-circle',
+          onSelect: until
+        },
       canMark && status !== 1 && { label: '想看', icon: 'heart-outline', onSelect: mark(1) },
       canMark && status !== 3 && { label: '抛弃', icon: 'close', onSelect: mark(3) },
       canMark && status !== 0 && { label: '撤销标记', icon: 'minus', onSelect: mark(0) },
       {
         label: `本集讨论 (${comment})`,
         icon: 'message',
-        onSelect: () => push('Topic', { kind: 'ep', id, title: `${episodeLabel(episode)} ${nameCN || name}` })
+        onSelect: () =>
+          push('Topic', { kind: 'ep', id, title: `${episodeLabel(episode)} ${nameCN || name}` })
       }
     ],
     <>
@@ -85,14 +96,21 @@ export function EpisodeGrid({ subjectId, marks, canMark }: Props) {
           {Array.from({ length: pageCount }, (_, index) => {
             const items = main.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE)
             return (
-              <button key={index} class='pill' data-active={index === page} onClick={() => setPage(index)}>
+              <button
+                key={index}
+                class='pill'
+                data-active={index === page}
+                onClick={() => setPage(index)}
+              >
                 {items[0].episode.sort}-{items[items.length - 1].episode.sort}
               </button>
             )
           })}
         </div>
       )}
-      <div class='episode-grid'>{main.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(renderCell)}</div>
+      <div class='episode-grid'>
+        {main.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(renderCell)}
+      </div>
       {GROUPS.map((label, type) => {
         const items = type ? marks.filter(({ episode }) => episode.type === type) : []
         return (

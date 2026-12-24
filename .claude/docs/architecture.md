@@ -29,6 +29,7 @@
 ├── packages/               # 多环境构建目录（android/ios/ipa/web，含各环境独立 package.json、node_modules、patches）
 ├── web/                    # IPA 构建、更新日志
 ├── pwa/                    # Web App 构建（按 iOS 平台打包 src/，差异只放在此目录；由 .github/workflows/pwa.yml 同步上游并部署到 Cloudflare Workers，见 pwa/README.md）
+├── webapp/                 # 网页重写版（Preact + Vite，不依赖 src/，不随上游更新；复用 pwa/worker 转发，部署在同一地址的 /next/，见 webapp/README.md）
 ├── patches/                # patch-package 补丁（当前环境的运行时镜像，由 packages/env.js 切换时自动同步）
 └── test/                   # 测试数据
 ```

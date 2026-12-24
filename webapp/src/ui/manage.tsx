@@ -21,7 +21,14 @@ export function manage(target: ManageTarget) {
   if (requireLogin()) openOverlay(close => <Manage {...target} onClose={close} />)
 }
 
-function Manage({ id, type, title, tags: suggestions = [], interest, onClose }: ManageTarget & { onClose: () => void }) {
+function Manage({
+  id,
+  type,
+  title,
+  tags: suggestions = [],
+  interest,
+  onClose
+}: ManageTarget & { onClose: () => void }) {
   const [status, setStatus] = useState<CollectionType>(interest?.type || 1)
   const [rate, setRate] = useState(interest?.rate || 0)
   const [comment, setComment] = useState(interest?.comment || '')
@@ -43,7 +50,11 @@ function Manage({ id, type, title, tags: suggestions = [], interest, onClose }: 
   }
 
   const toggleTag = (tag: string) =>
-    setTags((selected.includes(tag) ? selected.filter(item => item !== tag) : [...selected, tag]).join(' '))
+    setTags(
+      (selected.includes(tag) ? selected.filter(item => item !== tag) : [...selected, tag]).join(
+        ' '
+      )
+    )
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -66,7 +77,12 @@ function Manage({ id, type, title, tags: suggestions = [], interest, onClose }: 
           {suggestions.length > 0 && (
             <div class='hscroll manage-tags'>
               {suggestions.map(tag => (
-                <button key={tag} class='pill' data-active={selected.includes(tag)} onClick={() => toggleTag(tag)}>
+                <button
+                  key={tag}
+                  class='pill'
+                  data-active={selected.includes(tag)}
+                  onClick={() => toggleTag(tag)}
+                >
                   {tag}
                 </button>
               ))}
@@ -102,7 +118,14 @@ function Manage({ id, type, title, tags: suggestions = [], interest, onClose }: 
               disabled={isSaving}
               onClick={() =>
                 run(
-                  () => updateInterest(id, { type: status, rate, comment, tags: selected, private: isPrivate }),
+                  () =>
+                    updateInterest(id, {
+                      type: status,
+                      rate,
+                      comment,
+                      tags: selected,
+                      private: isPrivate
+                    }),
                   '已保存',
                   close
                 )
@@ -153,7 +176,9 @@ function Rating({ value, onChange }: { value: number; onChange: (value: number) 
           <Icon
             key={index}
             size={36}
-            name={value >= index * 2 ? 'star' : value === index * 2 - 1 ? 'star-half' : 'star-outline'}
+            name={
+              value >= index * 2 ? 'star' : value === index * 2 - 1 ? 'star-half' : 'star-outline'
+            }
           />
         ))}
       </div>

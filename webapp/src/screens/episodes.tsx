@@ -44,10 +44,17 @@ export function Episodes({ id, title }: { id: number; title: string }) {
                 key={episode.id}
                 class='item'
                 onClick={() =>
-                  push('Topic', { kind: 'ep', id: episode.id, title: `${episodeLabel(episode)} ${decode(nameCN || name)}` })
+                  push('Topic', {
+                    kind: 'ep',
+                    id: episode.id,
+                    title: `${episodeLabel(episode)} ${decode(nameCN || name)}`
+                  })
                 }
               >
-                <i class='episode-dot' data-state={status ? 'done' : isAired(episode) ? 'aired' : 'pending'} />
+                <i
+                  class='episode-dot'
+                  data-state={status ? 'done' : isAired(episode) ? 'aired' : 'pending'}
+                />
                 <div class='item-body'>
                   <span class='title'>
                     {episodeLabel(episode)} {decode(nameCN || name)}
@@ -67,7 +74,11 @@ export function Episodes({ id, title }: { id: number; title: string }) {
                       showEpisodeMenu(id, marks, mark, true)
                     }}
                   >
-                    <Icon name={status === 2 ? 'check-circle' : 'more-vertical'} size={20} class='sub' />
+                    <Icon
+                      name={status === 2 ? 'check-circle' : 'more-vertical'}
+                      size={20}
+                      class='sub'
+                    />
                   </button>
                 )}
               </div>

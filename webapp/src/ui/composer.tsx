@@ -68,7 +68,8 @@ function Composer({
     const element = input.current!
     const { selectionStart: start, selectionEnd: end } = element
     const selected = element.value.slice(start, end)
-    const next = element.value.slice(0, start) + before + selected + after + element.value.slice(end)
+    const next =
+      element.value.slice(0, start) + before + selected + after + element.value.slice(end)
     element.value = next
     const cursor = start + before.length + selected.length
     element.setSelectionRange(cursor, cursor)
@@ -116,7 +117,12 @@ function Composer({
               <Icon name={isEmoji ? 'keyboard' : 'emoji'} size={22} />
             </button>
             {WRAPS.map(({ icon, label, tag }) => (
-              <button key={tag} class='icon-button' aria-label={label} onClick={() => insert(`[${tag}]`, `[/${tag}]`)}>
+              <button
+                key={tag}
+                class='icon-button'
+                aria-label={label}
+                onClick={() => insert(`[${tag}]`, `[/${tag}]`)}
+              >
                 <Icon name={icon} size={22} />
               </button>
             ))}
@@ -126,7 +132,11 @@ function Composer({
                 {value.length}/{maxLength}
               </span>
             )}
-            <button class='button button-main' disabled={!value.trim() || isSending} onClick={() => send(close)}>
+            <button
+              class='button button-main'
+              disabled={!value.trim() || isSending}
+              onClick={() => send(close)}
+            >
               {isSending ? '发送中' : '发送'}
             </button>
           </div>
@@ -143,7 +153,12 @@ function EmojiPanel({ onSelect }: { onSelect: (code: string) => void }) {
     <div class='emoji-panel' onMouseDown={event => event.preventDefault()}>
       <div class='pills'>
         {EMOJI_GROUPS.map(({ label }, item) => (
-          <button key={label} class='pill' data-active={item === index} onClick={() => setIndex(item)}>
+          <button
+            key={label}
+            class='pill'
+            data-active={item === index}
+            onClick={() => setIndex(item)}
+          >
             {label}
           </button>
         ))}
@@ -151,7 +166,7 @@ function EmojiPanel({ onSelect }: { onSelect: (code: string) => void }) {
       <div key={index} class='emoji-grid'>
         {EMOJI_GROUPS[index].codes.map(code => (
           <button key={code} aria-label={code} onClick={() => onSelect(code)}>
-            <img src={emojiUrl(code)} alt='' loading='lazy' />
+            <img loading='lazy' src={emojiUrl(code)} alt='' />
           </button>
         ))}
       </div>

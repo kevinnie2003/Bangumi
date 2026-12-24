@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 8090",
     "build": "tsc --noEmit && vite build && node scripts/precache.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node tests/smoke.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",

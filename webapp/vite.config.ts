@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 /** 部署路径, 以 / 结尾 */
-const base = process.env.BASE_PATH || '/'
+const base = process.env.BASE_PATH || '/next/'
 
 export default defineConfig({
   base,

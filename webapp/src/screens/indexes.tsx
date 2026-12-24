@@ -14,11 +14,11 @@ import { InfiniteList } from './subject-lists'
 export const Indexes = () => (
   <div class='screen'>
     <Header title='目录' />
-    <Pager tabs={['最近更新', '热门']}>{index => <IndexList order={index ? 'collects' : 'updated'} />}</Pager>
+    <Pager tabs={['最新', '热门']}>{index => <IndexList order={index ? 'hot' : 'latest'} />}</Pager>
   </div>
 )
 
-function IndexList({ order }: { order: 'updated' | 'collects' }) {
+function IndexList({ order }: { order: 'latest' | 'hot' }) {
   const query = useInfinite<SlimIndex>(`indexes|${order}`, offset => fetchIndexes(order, offset))
   return (
     <InfiniteList query={query}>
@@ -29,7 +29,9 @@ function IndexList({ order }: { order: 'updated' | 'collects' }) {
 
 export function Index({ id, title }: { id: number; title?: string }) {
   const index = useQuery(`index|${id}`, () => fetchIndex(id))
-  const related = useInfinite<IndexRelated>(`index-related|${id}`, offset => fetchIndexRelated(id, offset))
+  const related = useInfinite<IndexRelated>(`index-related|${id}`, offset =>
+    fetchIndexRelated(id, offset)
+  )
   const { data } = index
   return (
     <div class='screen'>
@@ -43,8 +45,8 @@ export function Index({ id, title }: { id: number; title?: string }) {
               <div class='row gap' onClick={() => openUser(data.user)}>
                 <Avatar src={data.user?.avatar.medium} size={30} />
                 <span class='sub small'>
-                  {data.user && decode(data.user.nickname)} · {data.total} 项 · {data.collects} 人收藏 ·{' '}
-                  {formatDate(data.updatedAt)} 更新
+                  {data.user && decode(data.user.nickname)} · {data.total} 项 · {data.collects}{' '}
+                  人收藏 · {formatDate(data.updatedAt)} 更新
                 </span>
               </div>
               {data.desc && (
@@ -62,7 +64,11 @@ export function Index({ id, title }: { id: number; title?: string }) {
   )
 }
 
-function Related({ item: { subject, character, person, episode, comment } }: { item: IndexRelated }) {
+function Related({
+  item: { subject, character, person, episode, comment }
+}: {
+  item: IndexRelated
+}) {
   const content = subject ? (
     <SubjectItem subject={subject} />
   ) : character ? (

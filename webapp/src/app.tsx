@@ -83,7 +83,12 @@ function Root() {
       })}
       <nav class='tab-items'>
         {TAB_KEYS.map(key => (
-          <button key={key} class='tab-item' data-active={key === active} onClick={() => selectTab(key)}>
+          <button
+            key={key}
+            class='tab-item'
+            data-active={key === active}
+            onClick={() => selectTab(key)}
+          >
             <Icon name={TABS[key].icon} size={24} />
             {TABS[key].label}
           </button>

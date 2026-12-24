@@ -9,8 +9,13 @@ import { openOverlay, Sheet, toastError } from './overlay'
 /** 每人对同一内容只有一个贴贴, 再次选择同一个为取消 */
 export function toggleReaction(list: Reaction[] = [], value: number): Reaction[] {
   const user = me.value!
-  const isSelected = list.some(item => item.value === value && item.users.some(({ id }) => id === user.id))
-  const others = list.map(item => ({ ...item, users: item.users.filter(({ id }) => id !== user.id) }))
+  const isSelected = list.some(
+    item => item.value === value && item.users.some(({ id }) => id === user.id)
+  )
+  const others = list.map(item => ({
+    ...item,
+    users: item.users.filter(({ id }) => id !== user.id)
+  }))
   if (isSelected) return others.filter(item => item.users.length)
   const target = others.find(item => item.value === value)
   const added = { value, users: [...(target?.users || []), user] }

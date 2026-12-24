@@ -21,9 +21,12 @@ whenIdle(trimCache)
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const url = `${import.meta.env.BASE_URL}sw.js`
-  navigator.serviceWorker.register(url, { updateViaCache: 'none' }).then(registration => {
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') registration.update().catch(() => {})
-    })
-  }, () => {})
+  navigator.serviceWorker.register(url, { updateViaCache: 'none' }).then(
+    registration => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') registration.update().catch(() => {})
+      })
+    },
+    () => {}
+  )
 }

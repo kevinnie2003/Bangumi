@@ -58,7 +58,9 @@ export function Pager({ tabs, before, children, initial = 0, onChange }: Props) 
     if (next !== index) {
       setIndex(next)
       onChange?.(next)
-      bar.current!.querySelectorAll('.tab-label')[next].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      bar
+        .current!.querySelectorAll('.tab-label')
+        [next].scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
   }
 
@@ -93,7 +95,9 @@ export function Pager({ tabs, before, children, initial = 0, onChange }: Props) 
         {tabs.map((label, item) => (
           <section key={label} class='page'>
             {mounted.has(item) && (
-              <ActiveContext.Provider value={item === index}>{children(item)}</ActiveContext.Provider>
+              <ActiveContext.Provider value={item === index}>
+                {children(item)}
+              </ActiveContext.Provider>
             )}
           </section>
         ))}

@@ -87,4 +87,5 @@ export const decode = (text: string) =>
 export const titleOf = ({ nameCN, name }: { nameCN?: string; name?: string }) =>
   decode(nameCN || name || '')
 
-export const compact = (value: number) => (value >= 10000 ? `${(value / 10000).toFixed(1)}万` : String(value))
+export const compact = (value: number) =>
+  value >= 10000 ? `${(value / 10000).toFixed(1)}万` : String(value)
