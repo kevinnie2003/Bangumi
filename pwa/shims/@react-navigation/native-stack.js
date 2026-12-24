@@ -12,6 +12,7 @@ import {
 } from '@react-navigation/native'
 import { StyleSheet } from 'react-native-web'
 import { holdKeyboard } from '../../runtime/keyboard'
+import { Deferred } from '../../runtime/components/deferred'
 import { SceneBoundary } from '../../runtime/scene-boundary'
 
 const DURATION = 380
@@ -274,6 +275,8 @@ function StackView({ state, navigation, descriptors }) {
     const handleStart = event => {
       const { enabled, top: upperKey, previous, animation } = gestureContext.current
       const touch = event.touches[0]
+      // 按下的元素被移除后收不到抬手事件, 新的单指触摸开始时丢弃上一次未完成的手势
+      if (gesture && !gesture.active && event.touches.length === 1) gesture = null
       if (!enabled || gesture || event.touches.length > 1 || touch.clientX > EDGE_WIDTH) return
       gesture = {
         active: false,
@@ -391,9 +394,11 @@ function StackView({ state, navigation, descriptors }) {
               pointerEvents: isVisible && !isAnimating ? 'auto' : 'none'
             }}
           >
-            <SceneBoundary onBack={routes.length > 1 ? () => goBack() : undefined}>
-              {descriptor.render()}
-            </SceneBoundary>
+            <Deferred>
+              <SceneBoundary onBack={routes.length > 1 ? () => goBack() : undefined}>
+                {descriptor.render()}
+              </SceneBoundary>
+            </Deferred>
             <div data-dim='' style={styles.dim} />
           </div>
         )

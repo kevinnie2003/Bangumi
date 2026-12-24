@@ -252,6 +252,7 @@ export default function ScrollView({
 const styles = StyleSheet.create({
   // 到达边缘后不把滚动传给外层, 与原生嵌套滚动一致
   vertical: { overscrollBehaviorY: 'contain' },
-  horizontal: { overscrollBehaviorX: 'contain' },
+  // 列表项内的横向容器数量多且大多不溢出, 不为每个容器单独建立合成层
+  horizontal: { overscrollBehaviorX: 'contain', transform: 'none' },
   noBounce: { overscrollBehavior: 'none' }
 })

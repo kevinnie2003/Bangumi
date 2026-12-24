@@ -107,7 +107,7 @@ npm run deploy        # 手动部署
 | --- | --- |
 | `shims/` | 原生 npm 包的网页替身，路径与包名一致 |
 | `overrides/` | 覆盖同路径的上游文件，用 `@upstream/` 引用原文件 |
-| `runtime/` | 浏览器端运行时：网络转发、安全区、键盘、对话框等 |
+| `runtime/` | 浏览器端运行时：网络转发、安全区、键盘、对话框、元素测量等，其中替换 npm 包内部文件的几项登记在 `metro.config.js` 的 `internals` |
 | `worker/` | Cloudflare Worker：转发、白名单、口令 |
 | `public/` | 页面模板、图标、Service Worker |
 

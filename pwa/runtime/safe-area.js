@@ -27,3 +27,18 @@ export function getInsets() {
 /** 是否从主屏幕打开 */
 export const isStandalone = () =>
   window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches
+
+/** 底部横条区域的高度 (竖屏) */
+const HOME_INDICATOR_HEIGHT = 34
+
+/** 全面屏 iPhone 的长宽比大于 2, 带实体 Home 键的机型为 16:9 */
+const hasHomeIndicator = () => {
+  const { width, height } = window.screen
+  return Math.max(width, height) / Math.min(width, height) > 2
+}
+
+/** 页面底边需要为横条留出的高度; iOS 冷启动时安全区可能还是 0, 全面屏机型使用固定值 */
+export function getHomeIndicatorHeight() {
+  if (!isStandalone()) return 0
+  return hasHomeIndicator() ? HOME_INDICATOR_HEIGHT : getInsets().bottom
+}

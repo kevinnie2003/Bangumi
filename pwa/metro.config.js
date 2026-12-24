@@ -23,8 +23,37 @@ const RNW_COMPILER_DIR = path.join(
   'node_modules/react-native-web/dist/exports/StyleSheet/compiler'
 )
 if (!fs.existsSync(path.join(RNW_COMPILER_DIR, 'createReactDOMStyle.js'))) {
-  throw new Error('react-native-web 目录结构已变化, 需要调整 runtime/create-react-dom-style.js 的接入方式')
+  throw new Error(
+    'react-native-web 目录结构已变化, 需要调整 runtime/create-react-dom-style.js 的接入方式'
+  )
 }
+
+/** npm 包内部文件的替换: 引用方目录、引用路径、替换文件 */
+const internals = [
+  {
+    dir: path.join(ROOT_DIR, 'node_modules/@react-navigation/bottom-tabs/lib/module/views'),
+    request: './ScreenFallback',
+    file: path.join(PWA_DIR, 'runtime/tab-screen.js')
+  },
+  {
+    dir: path.join(ROOT_DIR, 'node_modules/react-native-gesture-handler/lib/module/web/tools'),
+    request: '../utils',
+    file: path.join(PWA_DIR, 'runtime/gesture-utils.js')
+  },
+  {
+    dir: path.join(PWA_DIR, 'node_modules/react-native-web/dist/exports'),
+    request: '../../modules/useElementLayout',
+    probe: '../modules/useElementLayout/index.js',
+    file: path.join(PWA_DIR, 'runtime/use-element-layout.js')
+  }
+]
+internals.forEach(({ dir, request, probe = `${request}.js` }) => {
+  if (!fs.existsSync(path.join(dir, probe))) {
+    throw new Error(
+      `${path.relative(ROOT_DIR, dir)} 目录结构已变化, 需要调整 ${request} 的替换方式`
+    )
+  }
+})
 
 /** 别名、mobx facade、cheerio 映射等都沿用上游配置, 上游调整时自动跟随 */
 const upstream = require('../metro.config.js')
@@ -76,6 +105,11 @@ function resolveRequest(context, moduleName, platform) {
   if (moduleName === './createReactDOMStyle' && isInside(origin, RNW_COMPILER_DIR)) {
     return { type: 'sourceFile', filePath: path.join(PWA_DIR, 'runtime/create-react-dom-style.js') }
   }
+  const internal = internals.find(
+    ({ dir, request }) => request === moduleName && isInside(origin, dir)
+  )
+  if (internal) return { type: 'sourceFile', filePath: internal.file }
+
   const isApp =
     isInside(origin, SRC_DIR) ||
     isInside(origin, MODULES_DIR) ||

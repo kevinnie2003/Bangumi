@@ -367,6 +367,40 @@ await step('登录后时光机直接显示收藏列表, 且可切换状态', asy
   await shot('collections')
 })
 
+await step('时光机从头图与标签栏上方都能滚动列表, 切换标签后保留位置', async () => {
+  /** 指定位置下方的纵向滚动容器的滚动距离, 不在滚动容器内时为 null */
+  const scrollAt = (x, y, top) =>
+    page.evaluate(
+      ([x, y, top]) => {
+        let node = document.elementFromPoint(x, y)
+        while (node && !/auto|scroll/.test(getComputedStyle(node).overflowY)) {
+          node = node.parentElement
+        }
+        if (node && top !== undefined) node.scrollTop = top
+        return node ? node.scrollTop : null
+      },
+      [x, y, top]
+    )
+  const { width, height } = page.viewportSize()
+  assert.equal(await scrollAt(40, 180), 0, '头图空白处的手势应交给列表')
+
+  const bar = await page.evaluate(
+    () => document.querySelector('[data-tab-bar] > * > *').getBoundingClientRect().top - innerHeight
+  )
+  const inList = [width / 2, height + bar - 8]
+  assert.equal(await scrollAt(...inList), 0, '标签栏上方不应有遮挡')
+
+  await scrollAt(...inList, 100)
+  await page.waitForTimeout(300)
+  await page.touchscreen.tap(width * 0.3, height + bar + 25)
+  await page.waitForTimeout(700)
+  await page.touchscreen.tap(width * 0.9, height + bar + 25)
+  await page.waitForTimeout(700)
+  assert.equal(await scrollAt(...inList), 100, '切换标签后滚动位置应保留')
+  await scrollAt(...inList, 0)
+  await page.waitForTimeout(300)
+})
+
 await step('时光机可通过菜单切换到游戏, 点击菜单外部只关闭菜单', async () => {
   /** 菜单选项, 与列表中的同名文字以可见层级区分 */
   const option = text => page.getByText(text, { exact: true }).filter({ visible: true }).last()

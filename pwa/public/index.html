@@ -38,6 +38,26 @@
         -webkit-user-select: none;
         user-select: none;
       }
+      /* 滚动容器以外的区域不响应拖动, 避免带动整个文档回弹而使列表暂时无法滚动 */
+      html {
+        touch-action: none;
+      }
+      /* 头图盖在列表上方, 空白处的手势交给下层列表 */
+      [data-drag-through] > :first-child,
+      [data-drag-through] > :first-child * {
+        pointer-events: none !important;
+      }
+      [data-drag-through=''] > :first-child [tabindex='0'],
+      [data-drag-through=''] > :first-child [tabindex='0'] * {
+        pointer-events: auto !important;
+      }
+      /* 标签栏外层容器高出按钮的透明部分不拦截手势 */
+      [data-tab-bar] > * {
+        pointer-events: none;
+      }
+      [data-tab-bar] > * > * {
+        pointer-events: auto;
+      }
       input,
       textarea,
       [contenteditable] {
