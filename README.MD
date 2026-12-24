@@ -48,7 +48,7 @@ npm run dev
 
 开发时还需要在本地运行转发服务，见 [webapp/README.md](./webapp/README.md)。
 
-推送到 `master` 后，GitHub Actions 自动构建、测试并部署，任一步失败时线上保持原版本。
+推送到 `master` 后，GitHub Actions 自动构建、测试并部署，构建或 Chromium 测试失败时线上保持原版本，WebKit 测试失败只提示。
 
 | 目录 | 内容 |
 | --- | --- |
