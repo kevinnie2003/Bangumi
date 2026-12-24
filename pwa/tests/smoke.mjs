@@ -147,6 +147,21 @@ await step('底部五个标签页可切换', async () => {
   }
 })
 
+await step('图标与文字字体均可加载', async () => {
+  const fonts = await page.evaluate(() =>
+    Promise.all(
+      [...document.fonts].map(font =>
+        font.load().then(
+          () => ({ family: font.family, ok: true }),
+          () => ({ family: font.family, ok: false })
+        )
+      )
+    )
+  )
+  assert.ok(fonts.length >= 5, `只注册了 ${fonts.length} 个字体`)
+  assert.deepEqual(fonts.filter(font => !font.ok), [])
+})
+
 await step('登录: 取得表单码与验证码图片', async () => {
   await visible('重新登录').tap()
   await visible('账号登录').tap()

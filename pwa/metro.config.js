@@ -118,6 +118,10 @@ config.resolver.assetExts = Array.from(
 )
 config.resolver.blockList = [/\/pwa\/(dist|\.wrangler)\/.*/]
 config.resolver.resolveRequest = resolveRequest
+config.transformer.assetPlugins = [
+  ...(config.transformer.assetPlugins || []),
+  require.resolve('./scripts/asset-path-plugin.js')
+]
 config.transformer.getTransformOptions = upstream.transformer.getTransformOptions
 
 module.exports = config

@@ -28,6 +28,8 @@ rmSync(path.join(DIST_DIR, 'metadata.json'), { force: true })
 const files = walk(DIST_DIR)
 const html = readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8')
 if (!/<script[^>]+src="\/_expo\//.test(html)) throw new Error('index.html 未引用入口脚本')
+const unsafe = files.map(toUrl).filter(url => /[^\w./-]/.test(url))
+if (unsafe.length) throw new Error(`文件路径含有需要 URL 编码的字符:\n${unsafe.join('\n')}`)
 
 // 全部脚本预缓存, 图片与字体在首次使用时缓存
 const precache = [

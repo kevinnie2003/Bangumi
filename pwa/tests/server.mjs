@@ -40,10 +40,14 @@ export async function loadWorker() {
   return (await import(pathToFileURL(path.join(PWA_DIR, 'worker/index.js')).href)).default
 }
 
-/** 模拟 Workers Static Assets (single-page-application) */
+/** 模拟 Workers Static Assets (single-page-application), 含特殊字符的路径同样跳转到编码后的地址 */
 export const ASSETS = {
   async fetch(request) {
     const { pathname } = new URL(request.url)
+    if (/[^\w./-]/.test(pathname)) {
+      const Location = pathname.split('/').map(i => encodeURIComponent(decodeURIComponent(i))).join('/')
+      return new Response(null, { status: 307, headers: { Location } })
+    }
     let file = path.join(DIST_DIR, path.normalize(decodeURIComponent(pathname)))
     if (!file.startsWith(DIST_DIR) || !existsSync(file) || statSync(file).isDirectory()) {
       file = path.join(DIST_DIR, 'index.html')
