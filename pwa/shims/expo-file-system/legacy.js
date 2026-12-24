@@ -34,15 +34,24 @@ export async function writeAsStringAsync(uri, contents, { encoding } = {}) {
   files.set(uri, { data: encoding === EncodingType.Base64 ? toBytes(contents) : contents })
 }
 
+/** 打包资源 (如 .bin 数据) 通过网络读取 */
+async function fetchFile(uri) {
+  const response = await fetch(uri)
+  if (!response.ok) throw new Error(`文件读取失败: ${uri} ${response.status}`)
+  return { data: new Uint8Array(await response.arrayBuffer()) }
+}
+
 export async function readAsStringAsync(uri, { encoding } = {}) {
-  const file = files.get(uri)
+  const file = files.get(uri) || (/^(https?:|\/)/.test(uri) ? await fetchFile(uri) : null)
   if (!file) throw new Error(`文件不存在: ${uri}`)
   const { data } = file
   if (typeof data === 'string') return encoding === EncodingType.Base64 ? btoa(data) : data
   if (encoding !== EncodingType.Base64) return new TextDecoder().decode(data)
-  let binary = ''
-  data.forEach(byte => (binary += String.fromCharCode(byte)))
-  return btoa(binary)
+  const chunks = []
+  for (let i = 0; i < data.length; i += 0x8000) {
+    chunks.push(String.fromCharCode(...data.subarray(i, i + 0x8000)))
+  }
+  return btoa(chunks.join(''))
 }
 
 export async function deleteAsync(uri) {

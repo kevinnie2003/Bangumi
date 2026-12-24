@@ -3,11 +3,14 @@
  * 并补齐 react-native-web 没有实现的系统能力
  */
 import * as RNW from 'react-native-web'
+import { getAssetByID } from 'react-native-web/dist/modules/AssetRegistry'
 import { addKeyboardListener, isKeyboardVisible } from '../runtime/keyboard'
 import { Alert } from '../runtime/dialog'
 import { shareFile } from '../runtime/share-file'
 import { getMemoryFile } from './expo-file-system/legacy'
+import { getImageSize, resolveSource } from './expo-image'
 import ScrollViewComponent from './components/scroll-view'
+import TextComponent from './components/text'
 import { FlatList as FlatListComponent, SectionList as SectionListComponent } from './components/lists'
 
 export * from 'react-native-web'
@@ -34,6 +37,20 @@ export const Platform = {
 }
 
 export { Alert }
+
+export const Text = TextComponent
+
+export const Image = Object.assign(props => <RNW.Image {...props} />, {
+  getSize: (uri, success, failure) => getImageSize({ uri }, success, failure),
+  getSizeWithHeaders: (uri, headers, success, failure) =>
+    getImageSize({ uri, headers }, success, failure),
+  prefetch: uri => RNW.Image.prefetch(uri),
+  queryCache: uris => RNW.Image.queryCache(uris),
+  resolveAssetSource(source) {
+    const { width, height } = (typeof source === 'number' && getAssetByID(source)) || source || {}
+    return { uri: resolveSource(source), width, height, scale: 1 }
+  }
+})
 
 export const ScrollView = ScrollViewComponent
 

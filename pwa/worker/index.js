@@ -15,6 +15,7 @@ import {
   IMAGE_PREFIX,
   IMAGE_REFERER_PARAM,
   PROXY_PREFIX,
+  RENAMED_HEADERS,
   SET_COOKIE_HEADER
 } from '../runtime/protocol'
 import { handleAuth, isAuthorized } from './auth'
@@ -89,7 +90,7 @@ function buildHeaders(request) {
   request.headers.forEach((value, name) => {
     if (!DROPPED_REQUEST_HEADERS.test(name)) headers.set(name, value)
   })
-  for (const name of ['cookie', 'user-agent', 'referer', 'origin']) {
+  for (const name of RENAMED_HEADERS) {
     const value = request.headers.get(`${FORWARD_PREFIX}${name}`)
     if (value) headers.set(name, value)
   }

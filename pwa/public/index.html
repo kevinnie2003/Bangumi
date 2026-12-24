@@ -13,7 +13,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Bangumi" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -31,10 +31,6 @@
         text-size-adjust: 100%;
         -webkit-tap-highlight-color: transparent;
       }
-      html[data-standalone] {
-        /* iOS 从主屏幕打开时 100% 高度不含底部安全区 */
-        height: 100vh;
-      }
       body {
         position: fixed;
         inset: 0;
@@ -47,6 +43,14 @@
       [contenteditable] {
         -webkit-user-select: text;
         user-select: text;
+      }
+      input,
+      textarea {
+        outline: none;
+      }
+      /* 标签页文字不换行: 选中态加粗后略宽于未选中态 */
+      [role='tab'] [dir] {
+        white-space: nowrap;
       }
       #root {
         position: absolute;
@@ -81,9 +85,6 @@
   </head>
   <body>
     <noscript>需要启用 JavaScript 才能使用 Bangumi。</noscript>
-    <script>
-      if (navigator.standalone) document.documentElement.setAttribute('data-standalone', '')
-    </script>
     <div id="splash"></div>
     <div id="root"></div>
   </body>

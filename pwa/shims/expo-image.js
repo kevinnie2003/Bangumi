@@ -37,6 +37,16 @@ export function resolveSource(source) {
 const resolveUri = uri =>
   typeof uri !== 'string' ? '' : uri.replace(/^(http:)?\/\//, 'https://')
 
+/** 读取图片原始尺寸, 失败时给出错误信息 */
+export function getImageSize(source, success, failure) {
+  const src = resolveSource(source)
+  const image = new window.Image()
+  image.referrerPolicy = 'no-referrer'
+  image.onload = () => success?.(image.naturalWidth, image.naturalHeight)
+  image.onerror = () => failure?.(new Error(`图片加载失败: ${src}`))
+  image.src = src
+}
+
 export function Image({
   ref,
   style,

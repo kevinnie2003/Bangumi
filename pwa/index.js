@@ -7,8 +7,10 @@ import './runtime/viewport'
 import { AppRegistry } from 'react-native-web'
 import App from '../src/App'
 import { registerServiceWorker } from './runtime/service-worker'
+import { syncTheme } from './runtime/theme'
 
 AppRegistry.registerComponent('main', () => App)
 AppRegistry.runApplication('main', { rootTag: document.getElementById('root') })
 
+syncTheme()
 registerServiceWorker()

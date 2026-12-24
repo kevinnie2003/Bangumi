@@ -5,6 +5,7 @@
  */
 import { useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native-web'
+import { FRAME_BRIDGE, fetchForFrame } from '../runtime/frame-bridge'
 import { FRAME_PREFIX } from '../runtime/protocol'
 import { toProxyUrl } from '../runtime/network'
 
@@ -12,24 +13,10 @@ const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-s
 
 const escapeAttribute = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
-/** 与 worker/frame.js 中的脚本保持一致, 额外把链接跳转交给 onShouldStartLoadWithRequest */
-const BRIDGE = `<script>(function(){
-window.ReactNativeWebView={postMessage:function(data){parent.postMessage({__bgmWebView:'message',data:String(data)},'*')},injectedObjectJson:function(){return null}};
-addEventListener('message',function(event){if(event.source!==parent||!event.data||event.data.__bgmWebView!=='inject')return;(0,eval)(event.data.script)});
-document.addEventListener('click',function(event){
-var link=event.target.closest&&event.target.closest('a[href]');
-if(!link||event.defaultPrevented)return;
-var raw=link.getAttribute('href');
-if(!raw||raw.charAt(0)==='#'||/^javascript:/i.test(raw))return;
-event.preventDefault();
-parent.postMessage({__bgmWebView:'navigate',url:link.href},'*');
-});
-})()</script>`
-
 function buildDocument(html, baseUrl, beforeLoad) {
   const head =
     (baseUrl ? `<base href="${escapeAttribute(baseUrl)}">` : '') +
-    BRIDGE +
+    FRAME_BRIDGE +
     (beforeLoad ? `<script>${beforeLoad.replace(/<\/script/gi, '<\\/script')}</script>` : '')
   const document = String(html || '')
   return /<head[^>]*>/i.test(document)
@@ -95,7 +82,7 @@ export function WebView({
   useEffect(() => {
     const handleMessage = event => {
       if (event.source !== frameRef.current?.contentWindow) return
-      const { __bgmWebView: type, data, url } = event.data || {}
+      const { __bgmWebView: type, id, data, url } = event.data || {}
       if (type === 'message') {
         handlers.current.onMessage?.({ nativeEvent: { data, url: uri || baseUrl || '' } })
       } else if (type === 'navigate' && /^(https?|mailto|tel):/i.test(url)) {
@@ -106,6 +93,11 @@ export function WebView({
             isTopFrame: true
           }) ?? true
         if (allowed) window.open(url, '_blank', 'noopener')
+      } else if (type === 'fetch' && uri) {
+        const { source: frame } = event
+        fetchForFrame(url, uri).then(result =>
+          frame.postMessage({ __bgmWebView: 'response', id, ...result }, '*')
+        )
       }
     }
     window.addEventListener('message', handleMessage)

@@ -11,11 +11,10 @@ import {
   FINAL_URL_HEADER,
   FORWARD_PREFIX,
   PROXY_PREFIX,
+  RENAMED_HEADERS,
   SET_COOKIE_HEADER
 } from './protocol'
 
-/** 需要改名携带的请求头 */
-const RENAMED_HEADERS = new Set(['cookie', 'user-agent', 'referer', 'origin'])
 
 /** 由浏览器或 Worker 自行决定, 直接忽略的请求头 */
 const IGNORED_HEADERS = new Set([
@@ -55,7 +54,7 @@ export function toProxyUrl(input, prefix = PROXY_PREFIX, base = window.location)
 export function toProxyHeader(name, value) {
   const key = String(name).toLowerCase()
   if (IGNORED_HEADERS.has(key) || value === undefined || value === null) return null
-  if (RENAMED_HEADERS.has(key)) return [`${FORWARD_PREFIX}${key}`, toHeaderValue(value)]
+  if (RENAMED_HEADERS.includes(key)) return [`${FORWARD_PREFIX}${key}`, toHeaderValue(value)]
   return [String(name), toHeaderValue(value)]
 }
 
@@ -107,6 +106,15 @@ function installXHR() {
       if (!this._upstreamUrl) return super.responseURL
       if (this.readyState < 2) return ''
       return super.getResponseHeader(FINAL_URL_HEADER) || this._upstreamUrl
+    }
+
+    /** React Native 的 XHR 内部字段: 二进制响应为 base64, 其余为文本 */
+    get _response() {
+      if (this.responseType !== 'arraybuffer') return this.responseType ? '' : this.responseText
+      const bytes = new Uint8Array(this.response || 0)
+      let binary = ''
+      bytes.forEach(byte => (binary += String.fromCharCode(byte)))
+      return btoa(binary)
     }
 
     getResponseHeader(name) {

@@ -20,6 +20,18 @@ export const APP_HEADER = 'x-bgm-pwa'
 /** 浏览器禁止脚本设置的请求头, 改名后携带 */
 export const FORWARD_PREFIX = 'x-fwd-'
 
+/** 需要改名携带的请求头 */
+export const RENAMED_HEADERS = [
+  'cookie',
+  'user-agent',
+  'referer',
+  'origin',
+  'sec-fetch-site',
+  'sec-fetch-mode',
+  'sec-fetch-dest',
+  'sec-fetch-user'
+]
+
 /** 上游 Set-Cookie (JSON 数组, 已做 URI 编码), 浏览器读不到原头 */
 export const SET_COOKIE_HEADER = 'x-fwd-set-cookie'
 
