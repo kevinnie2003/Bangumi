@@ -64,6 +64,15 @@ const stringify = (cookies: Cookies) =>
     .map(([key, value]) => `${key}=${value}`)
     .join('; ')
 
+export const parseCookies = (value: string): Cookies =>
+  Object.fromEntries(
+    value
+      .split(';')
+      .map(pair => pair.trim().match(/^([^=]+)=(.*)$/))
+      .filter(match => match && COOKIE_KEYS.includes(match[1]))
+      .map(match => [match![1], match![2]])
+  )
+
 function mergeCookies(cookies: Cookies, response: Response): Cookies {
   const next = { ...cookies }
   setCookiesOf(response).forEach(item => {
@@ -272,7 +281,7 @@ export class LoginFlow {
   }
 }
 
-async function fetchProfile(token: string): Promise<Profile> {
+export async function fetchProfile(token: string): Promise<Profile> {
   const url = `${API}/v0/me`
   const response = await direct(url, { headers: { Authorization: `Bearer ${token}` } })
   const data = await (await ensureOk(response, url)).json()

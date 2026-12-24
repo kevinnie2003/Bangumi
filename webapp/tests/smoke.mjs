@@ -5,9 +5,8 @@
  * BROWSER=webkit npm test
  */
 import assert from 'node:assert/strict'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createUpstream } from './upstream.mjs'
@@ -16,12 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const output = path.join(root, 'tests/output')
 mkdirSync(output, { recursive: true })
 
-// 与部署时相同, 放在旧版的 next/ 目录下
-const site = mkdtempSync(path.join(tmpdir(), 'bangumi-web-'))
-cpSync(path.join(root, 'dist'), path.join(site, 'next'), { recursive: true })
-writeFileSync(path.join(site, 'index.html'), '<p>旧版</p>')
-process.on('exit', () => rmSync(site, { recursive: true, force: true }))
-process.env.DIST_DIR = site
+process.env.DIST_DIR = path.join(root, 'dist')
 
 const { startServer } = await import('../../pwa/tests/server.mjs')
 const playwright = createRequire(new URL('../../pwa/package.json', import.meta.url))('playwright')
@@ -35,8 +29,7 @@ const upstream = createUpstream()
 const { state } = upstream
 globalThis.fetch = upstream.fetch
 
-const { server, url: origin } = await startServer()
-const url = `${origin}/next/`
+const { server, url } = await startServer()
 const browser = await playwright[browserName].launch()
 const context = await browser.newContext({
   viewport: { width: WIDTH, height: HEIGHT },
@@ -344,6 +337,48 @@ await step('重新打开后保持登录, 离线时显示缓存', async () => {
   await page.reload()
   await visible('.card').filter({ hasText: '在看动画' }).first().waitFor()
   await context.setOffline(false)
+})
+
+await step('沿用旧版的登录与主题, 并清除旧版缓存', async () => {
+  await context.clearCookies()
+  // 在不加载应用的地址上清空数据, 写入旧版格式的数据
+  await page.goto(`${url}/icons/icon-180.png`)
+  await page.evaluate(async () => {
+    const [registration] = await navigator.serviceWorker.getRegistrations()
+    await registration?.unregister()
+    localStorage.clear()
+    await caches.open('shell-old')
+    const data = {
+      'User|accessToken|state': { access_token: 'TOKEN', refresh_token: 'REFRESH' },
+      'User|userCookie|state': { cookie: 'chii_sid=S1; chii_auth=AUTH; other=1', userAgent: '' },
+      'User|userInfo|state': { id: 1 },
+      'System|setting|state': { autoColorScheme: false },
+      'Theme|mode|state': 'light'
+    }
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open('bangumi-pwa', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('async-storage')
+      request.onerror = reject
+      request.onsuccess = () => {
+        const transaction = request.result.transaction('async-storage', 'readwrite')
+        const store = transaction.objectStore('async-storage')
+        Object.entries(data).forEach(([key, value]) => store.put(JSON.stringify(value), key))
+        transaction.oncomplete = () => {
+          request.result.close()
+          resolve()
+        }
+      }
+    })
+  })
+  await page.goto(url)
+  await visible('.card').filter({ hasText: '在看动画' }).first().waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.waitForFunction(async () => !(await caches.keys()).includes('shell-old'))
+  const { cookies } = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('bgm:session')).current
+  )
+  assert.deepEqual(cookies, { chii_sid: 'S1', chii_auth: 'AUTH' })
 })
 
 await browser.close()

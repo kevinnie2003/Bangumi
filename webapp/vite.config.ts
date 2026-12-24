@@ -1,10 +1,6 @@
 import { defineConfig } from 'vite'
 
-/** 部署路径, 以 / 结尾 */
-const base = process.env.BASE_PATH || '/next/'
-
 export default defineConfig({
-  base,
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: {
     target: ['es2022', 'safari16.4'],

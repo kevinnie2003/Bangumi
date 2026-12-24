@@ -8,7 +8,7 @@ const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile())
   .map(entry => join(entry.parentPath, entry.name).slice(dist.length + 1))
-  .filter(name => name !== 'sw.js')
+  .filter(name => name !== 'sw.js' && name !== '_headers')
   .sort()
 
 const hash = createHash('sha256')

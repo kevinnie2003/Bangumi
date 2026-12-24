@@ -1,5 +1,6 @@
 import { render } from 'preact'
 import { App } from './app'
+import { importLegacy } from './lib/legacy'
 import { restoreNavigation, saveNavigation } from './lib/router'
 import { trimCache } from './lib/store'
 import { setupViewport } from './lib/viewport'
@@ -7,6 +8,7 @@ import './styles.css'
 import './screens.css'
 
 setupViewport()
+await importLegacy()
 restoreNavigation()
 render(<App />, document.getElementById('app')!)
 
@@ -23,6 +25,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const url = `${import.meta.env.BASE_URL}sw.js`
   navigator.serviceWorker.register(url, { updateViaCache: 'none' }).then(
     registration => {
+      registration.installing?.postMessage('hello')
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') registration.update().catch(() => {})
       })

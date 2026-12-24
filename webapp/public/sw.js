@@ -15,13 +15,26 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches
-      .keys()
-      .then(keys => keys.filter(key => key.startsWith('web-') && key !== CACHE))
-      .then(keys => Promise.all(keys.map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
+    caches.keys().then(async keys => {
+      await Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))
+      await self.clients.claim()
+      if (keys.some(key => key.startsWith('shell-'))) replaceLegacy()
+    })
   )
 })
+
+/** 由本版本打开的页面会发来消息 */
+const known = new Set()
+
+self.addEventListener('message', event => {
+  if (event.source) known.add(event.source.id)
+})
+
+/** 网络较慢时旧版 (缓存名以 shell- 开头) 可能从缓存打开, 重新载入为当前版本 */
+async function replaceLegacy() {
+  const clients = await self.clients.matchAll({ type: 'window' })
+  clients.filter(({ id }) => !known.has(id)).forEach(client => client.navigate('/').catch(() => {}))
+}
 
 self.addEventListener('fetch', event => {
   const { request } = event

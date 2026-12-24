@@ -236,8 +236,8 @@ test('访问口令: 未通过时不转发, 通过后放行', async () => {
       })
     ).headers.get('location')
   assert.equal(passed.headers.get('location'), '/')
-  assert.equal(await locationOf('/next/'), '/next/')
-  for (const to of ['//evil.example/', 'https://evil.example/', '/\\evil.example/', '/next']) {
+  assert.equal(await locationOf('/sub/'), '/sub/')
+  for (const to of ['//evil.example/', 'https://evil.example/', '/\\evil.example/', '/sub']) {
     assert.equal(await locationOf(to), '/')
   }
 })

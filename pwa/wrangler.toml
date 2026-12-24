@@ -8,7 +8,7 @@ keep_vars = true
 # routes = [{ pattern = "bangumi.example.com", custom_domain = true }]
 
 [assets]
-directory = "./dist"
+directory = "../webapp/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/_proxy/*", "/_image/*", "/_frame/*", "/_auth", "/_ics"]

@@ -2,7 +2,7 @@
 
 参照原 App 的界面与功能重新编写的网页版，在 iPhone 上「添加到主屏幕」使用。
 
-`pwa/` 是把原 App 的源码直接打包成网页；本目录不使用原 App 的源码，因此更轻、更流畅，但**不会随原作者更新**，新功能需要自己添加。
+不使用原 App 的源码，因此更轻、更流畅，但**不会随原作者更新**，新功能需要自己添加。
 
 ## 功能
 
@@ -18,9 +18,13 @@
 
 ## 部署
 
-与 `pwa/` 共用一个 Cloudflare Worker，由 `.github/workflows/pwa.yml` 一起构建、测试和部署，地址是旧版网址后加 `/next/`。访问口令共用。
+推送到 `master` 且改动了 `webapp/` 或 `pwa/worker/` 时，`.github/workflows/pwa.yml` 自动构建、测试并部署到 Cloudflare Workers，任一步失败时线上保持原版本。在其他分支上手动运行该工作流时只测试，不部署。
 
-桌面图标之间的数据互相独立，添加新版后需要重新登录一次。
+转发、白名单与访问口令由 `../pwa/worker/` 提供，首次部署与口令设置见 [pwa/README.md](../pwa/README.md)。
+
+手机上的更新在后台下载，下次重新打开时生效。
+
+首次打开时沿用旧版（`pwa/`）的登录与主题，见 `src/lib/legacy.ts`。
 
 ## 接口
 
@@ -42,11 +46,9 @@
 npm install
 npm run build
 npm test                    # 冒烟测试，需要先在 pwa/ 安装依赖与 playwright
-npm run dev                 # 开发服务器，地址为 localhost:8090/next/
+npm run dev                 # 开发服务器，地址为 localhost:8090
 node ../pwa/tests/server.mjs 8787   # 开发时另开一个终端，提供转发
 ```
-
-`BASE_PATH` 环境变量可以更改部署路径，默认为 `/next/`。
 
 ## 目录
 
