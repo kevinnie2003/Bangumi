@@ -10,7 +10,7 @@
     "preview": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
     "test:smoke": "node tests/smoke.mjs",
-    "test:worker": "node --test tests/worker.test.mjs tests/network.test.mjs"
+    "test:worker": "node --test tests/worker.test.mjs tests/network.test.mjs tests/storage.test.mjs"
   },
   "dependencies": {
     "react-dom": "19.3.0",

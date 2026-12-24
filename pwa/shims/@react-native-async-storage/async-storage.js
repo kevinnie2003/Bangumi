@@ -8,41 +8,47 @@ let database = null
 
 function openDatabase() {
   if (!database) {
-    database = new Promise((resolve, reject) => {
+    const connection = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, 1)
       request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME)
       request.onsuccess = () => {
         // 系统回收连接后 (iOS 长时间处于后台) 下次重新打开
-        request.result.onclose = () => {
-          database = null
-        }
+        request.result.onclose = () => discard(connection)
         resolve(request.result)
       }
-      request.onerror = () => {
-        database = null
-        reject(request.error)
-      }
+      request.onerror = () => reject(request.error)
     })
+    database = connection
   }
   return database
 }
 
-async function run(mode, operate, retry = true) {
-  const db = await openDatabase()
-  let transaction
-  try {
-    transaction = db.transaction(STORE_NAME, mode)
-  } catch (error) {
-    if (!retry) throw error
-    database = null
-    return run(mode, operate, false)
-  }
+/** 弃用失效的连接, 已经重新打开时保留新连接 */
+function discard(connection) {
+  if (database === connection) database = null
+}
+
+async function execute(connection, mode, operate) {
+  const db = await connection
   return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, mode)
     const result = operate(transaction.objectStore(STORE_NAME))
     transaction.oncomplete = () => resolve(result())
     transaction.onerror = () => reject(transaction.error)
     transaction.onabort = () => reject(transaction.error)
   })
+}
+
+/** 连接中断时重新打开并重试一次, 各操作重复执行的结果一致 */
+async function run(mode, operate, retry = true) {
+  const connection = openDatabase()
+  try {
+    return await execute(connection, mode, operate)
+  } catch (error) {
+    discard(connection)
+    if (!retry || error?.name === 'QuotaExceededError') throw error
+    return run(mode, operate, false)
+  }
 }
 
 const AsyncStorage = {
