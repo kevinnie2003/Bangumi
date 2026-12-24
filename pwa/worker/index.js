@@ -9,6 +9,7 @@ import {
   APP_HEADER,
   AUTH_PATH,
   AUTH_REQUIRED_HEADER,
+  CALENDAR_PATH,
   FINAL_URL_HEADER,
   FORWARD_PREFIX,
   FRAME_PREFIX,
@@ -18,6 +19,7 @@ import {
   RENAMED_HEADERS,
   SET_COOKIE_HEADER
 } from '../runtime/protocol'
+import { createICS } from '../runtime/ics'
 import { handleAuth, isAuthorized } from './auth'
 import { ALLOWED_HOSTS } from './hosts'
 import { createFrameResponse } from './frame'
@@ -260,12 +262,26 @@ async function handleFrame(request, url, env) {
     Accept: 'text/html,*/*;q=0.8',
     'User-Agent': request.headers.get('user-agent') || 'Mozilla/5.0'
   })
-  const { response, url: finalUrl } = await fetchUpstream(
-    upstream,
-    { method: 'GET', headers },
-    env
-  )
+  const { response, url: finalUrl } = await fetchUpstream(upstream, { method: 'GET', headers }, env)
   return createFrameResponse(response, finalUrl)
+}
+
+/** 日历文件: 内容全部来自参数, 不访问上游; 系统内置浏览器打开时带不上口令 */
+function handleCalendar(url) {
+  let ics = null
+  try {
+    ics = createICS(JSON.parse(url.searchParams.get('e')))
+  } catch {}
+  if (!ics) return text('参数不合法', 400)
+
+  return new Response(ics, {
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="bangumi.ics"',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store'
+    }
+  })
 }
 
 export default {
@@ -274,6 +290,7 @@ export default {
     const { pathname } = url
 
     if (pathname === AUTH_PATH) return handleAuth(request, env)
+    if (pathname === CALENDAR_PATH) return handleCalendar(url)
 
     const handler = pathname.startsWith(PROXY_PREFIX)
       ? handleProxy

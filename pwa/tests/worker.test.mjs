@@ -183,6 +183,29 @@ test('内嵌网页: 强制沙箱且不授予同源', async () => {
   assert.equal(direct.status, 403)
 })
 
+test('日历文件: 由参数生成, 转义特殊字符, 不访问上游且无需口令', async () => {
+  const open = events =>
+    request(`/_ics?e=${encodeURIComponent(JSON.stringify(events))}`, {
+      app: false,
+      env: { ACCESS_PASSWORD: 'secret' }
+    })
+  const start = '2026-12-25T12:30:00.000Z'
+  const end = '2026-12-25T12:54:00.000Z'
+  const response = await open([['标题, 第;1话\nBEGIN:VALARM', start, end, 'https://bgm.tv/ep/1']])
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'text/calendar; charset=utf-8')
+  const lines = (await response.text()).split('\r\n')
+  assert.ok(lines.includes('DTSTART:20261225T123000Z'))
+  assert.ok(lines.includes('DTEND:20261225T125400Z'))
+  assert.ok(lines.includes('SUMMARY:标题\\, 第\\;1话\\nBEGIN:VALARM'))
+  assert.ok(!lines.includes('BEGIN:VALARM'))
+
+  assert.equal((await open([['x', '2026-12-25\r\nX:1', end]])).status, 400)
+  assert.equal((await open([])).status, 400)
+  assert.equal((await request('/_ics?e=%7B', { app: false })).status, 400)
+  assert.equal(calls.length, 0)
+})
+
 test('访问口令: 未通过时不转发, 通过后放行', async () => {
   const env = { ACCESS_PASSWORD: 'p@ss' }
   const denied = await request('/_proxy/https/bgm.tv/', { env })

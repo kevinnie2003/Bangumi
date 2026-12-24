@@ -76,7 +76,7 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (/^\/(_proxy|_image|_frame)\/|^\/_auth/.test(url.pathname)) return
+  if (/^\/(_proxy|_image|_frame)\/|^\/_(auth|ics)/.test(url.pathname)) return
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request))

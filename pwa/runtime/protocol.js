@@ -14,6 +14,9 @@ export const FRAME_PREFIX = '/_frame/'
 /** 访问口令页面 */
 export const AUTH_PATH = '/_auth'
 
+/** 日历文件: /_ics?e=[[标题, 开始, 结束, 备注], ...] */
+export const CALENDAR_PATH = '/_ics'
+
 /** 请求来自本应用的标记, 普通页面跳转与跨站请求都带不上 */
 export const APP_HEADER = 'x-bgm-pwa'
 

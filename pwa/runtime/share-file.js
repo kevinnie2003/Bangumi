@@ -2,8 +2,12 @@
  * 分享 / 保存文件
  *  - 系统分享面板要求由点击触发, 而截图通常在异步流程里生成, 所以先弹出预览层, 由用户点按钮
  *  - 图片预览可直接长按存入相册
+ *
+ * @param {File} file
+ * @param {{ title?: string, tip?: string, link?: { label: string, url: string } | null }} options
+ *   link 为优先展示的链接按钮
  */
-export function shareFile(file) {
+export function shareFile(file, { title, tip: tipText, link: primary } = {}) {
   return new Promise(resolve => {
     const url = URL.createObjectURL(file)
     const isImage = file.type.startsWith('image/')
@@ -25,8 +29,14 @@ export function shareFile(file) {
       mask.appendChild(tip)
     } else {
       const name = document.createElement('div')
-      name.textContent = file.name
+      name.textContent = title || file.name
       mask.appendChild(name)
+      if (primary && tipText) {
+        const tip = document.createElement('div')
+        tip.textContent = tipText
+        tip.style.cssText = 'font-size:13px;opacity:.6;text-align:center'
+        mask.appendChild(tip)
+      }
     }
 
     const close = shared => {
@@ -46,18 +56,28 @@ export function shareFile(file) {
       actions.appendChild(button)
     }
     addButton('关闭', 'rgba(255,255,255,.2)', () => close(false))
-    addButton(isImage ? '分享 / 保存' : '保存文件', '#fe8a95', async () => {
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] })
-          close(true)
-        } catch (error) {
-          if (error?.name !== 'AbortError') download()
+    if (primary) {
+      addButton(primary.label, '#fe8a95', () => {
+        window.open(primary.url, '_blank')
+        close(true)
+      })
+    }
+    addButton(
+      isImage ? '分享 / 保存' : '保存文件',
+      primary ? 'rgba(255,255,255,.2)' : '#fe8a95',
+      async () => {
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] })
+            close(true)
+          } catch (error) {
+            if (error?.name !== 'AbortError') download()
+          }
+          return
         }
-        return
+        download()
       }
-      download()
-    })
+    )
     const download = () => {
       const link = document.createElement('a')
       link.href = url
