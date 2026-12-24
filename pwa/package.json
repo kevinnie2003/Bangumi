@@ -1,0 +1,22 @@
+{
+  "name": "bangumi-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "expo start --web --port 8088",
+    "build": "node scripts/build.mjs",
+    "preview": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:worker": "node --test tests/worker.test.mjs tests/network.test.mjs"
+  },
+  "dependencies": {
+    "react-dom": "19.3.0",
+    "react-native-web": "~0.21.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

@@ -1,0 +1,6 @@
+dist/
+.wrangler/
+.expo/
+expo-env.d.ts
+node_modules/
+tests/output/

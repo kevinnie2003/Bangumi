@@ -1,0 +1,15 @@
+name = "bangumi-pwa"
+main = "worker/index.js"
+compatibility_date = "2026-01-01"
+
+# 绑定自己的域名 (中国大陆访问需要), 去掉注释并改成自己的域名:
+# routes = [{ pattern = "bangumi.example.com", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/_proxy/*", "/_image/*", "/_frame/*", "/_auth"]
+
+[observability]
+enabled = false

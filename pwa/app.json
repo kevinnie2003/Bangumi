@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Bangumi",
+    "slug": "bangumi-pwa",
+    "version": "1.0.0",
+    "platforms": ["web"],
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}
