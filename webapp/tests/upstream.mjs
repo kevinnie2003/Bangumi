@@ -4,10 +4,12 @@ const HOST = 'https://bgm.tv'
 const HOUR = 3600
 const now = Math.floor(Date.now() / 1000)
 
-const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')
+const GIF_DATA = 'R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=='
+const GIF = Buffer.from(GIF_DATA, 'base64')
+const IMAGE = `data:image/gif;base64,${GIF_DATA}`
 
-const avatar = { small: `${HOST}/a.gif`, medium: `${HOST}/a.gif`, large: `${HOST}/a.gif` }
-const images = { ...avatar, common: `${HOST}/a.gif`, grid: `${HOST}/a.gif` }
+const avatar = { small: IMAGE, medium: IMAGE, large: IMAGE }
+const images = { ...avatar, common: IMAGE, grid: IMAGE }
 export const USER = { id: 1, username: 'smoke', nickname: '冒烟测试', sign: '', avatar }
 const OTHER = { id: 2, username: 'other', nickname: '路人', sign: '签名', avatar, joinedAt: now }
 

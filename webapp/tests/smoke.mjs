@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,30 +42,34 @@ const context = await browser.newContext({
   colorScheme: 'dark'
 })
 
+// Service Worker 生效后 WebKit 的请求不经过 context.route, 因此由本地服务器模拟 api.bgm.tv
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': '*',
   'Access-Control-Allow-Methods': '*'
 }
-await context.route('https://api.bgm.tv/**', async route => {
-  const request = route.request()
-  if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+const api = createServer(async (request, response) => {
+  if (request.method === 'OPTIONS') return response.writeHead(204, CORS).end()
   // 不作响应, 由页面自行超时
   if (state.isStalled) return
+  let body = ''
+  for await (const chunk of request) body += chunk
   const { status = 200, json } = upstream.api({
-    method: request.method(),
-    url: new URL(request.url()),
-    headers: request.headers(),
-    body: request.postData()
+    method: request.method,
+    url: new URL(request.url, 'https://api.bgm.tv'),
+    headers: request.headers,
+    body
   })
-  await route.fulfill({
-    status,
-    headers: CORS,
-    contentType: 'application/json',
-    body: json ? JSON.stringify(json) : ''
-  })
+  response.writeHead(status, { ...CORS, 'Content-Type': 'application/json' })
+  response.end(json && JSON.stringify(json))
 })
-await context.route(/^https:\/\/(?!api\.bgm\.tv)/, route => route.abort())
+await new Promise(resolve => api.listen(0, '127.0.0.1', resolve))
+await context.addInitScript(origin => {
+  const { fetch } = window
+  window.fetch = (input, init) =>
+    fetch(typeof input === 'string' ? input.replace('https://api.bgm.tv', origin) : input, init)
+}, `http://localhost:${api.address().port}`)
+await context.route(/^https:/, route => route.abort())
 
 const page = await context.newPage()
 page.setDefaultTimeout(8000)
@@ -382,6 +387,8 @@ await step('沿用旧版的登录与主题, 并清除旧版缓存', async () => 
 })
 
 await browser.close()
+api.closeAllConnections()
+api.close()
 server.closeAllConnections()
 server.close()
 console.log(failed ? `${failed} 项未通过` : '全部通过')
