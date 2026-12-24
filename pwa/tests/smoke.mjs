@@ -5,7 +5,7 @@
  * BROWSER=webkit node tests/smoke.mjs
  */
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -121,6 +121,10 @@ globalThis.fetch = async (input, init = {}) => {
         airdate: '2020-01-01'
       }))
     })
+  }
+  // 剧照的云端缓存, 写入时间已超过 7 天
+  if (url.pathname === '/v1/get/douban_2') {
+    return new Response(readFileSync(new URL('./fixtures/expired-thumbs.txt', import.meta.url)))
   }
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/2') {
     return json({ status: { id: 3, type: 'do', name: '在看' }, rating: 0, comment: '', tag: [] })
@@ -457,6 +461,18 @@ await step('延迟打开的网页被拦截时, 由用户确认后打开', async 
   await dialog.waitFor({ state: 'detached' })
   const opened = await page.evaluate(() => window.__opened.map(([allowed]) => allowed))
   assert.deepEqual(opened, [false, true])
+
+  await navigate('goBack')
+  await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
+})
+
+await step('剧照缓存过期且无法重新抓取时, 仍展示缓存', async () => {
+  await navigate('push', 'Subject', { subjectId: '2' })
+  await page
+    .locator('[data-scene="Subject"]')
+    .getByText('预览', { exact: true })
+    .first()
+    .waitFor({ state: 'attached' })
 
   await navigate('goBack')
   await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
