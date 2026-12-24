@@ -302,12 +302,29 @@ await step('底部标签在小横条上方, 页面没有横向溢出', async () 
 })
 
 await step('接口无响应时改用备用接口', async () => {
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('bangumi-web')
+        request.onerror = reject
+        request.onsuccess = () => {
+          const transaction = request.result.transaction('cache', 'readwrite')
+          transaction.objectStore('cache').clear()
+          transaction.oncomplete = () => {
+            request.result.close()
+            resolve()
+          }
+        }
+      })
+  )
   state.isStalled = true
-  await page.evaluate(() => indexedDB.deleteDatabase('bangumi-web'))
-  await page.reload()
-  await selectTab('进度')
-  await visible('.card').filter({ hasText: '在看动画' }).first().waitFor()
-  state.isStalled = false
+  try {
+    await page.reload()
+    await selectTab('进度')
+    await visible('.card').filter({ hasText: '在看动画' }).first().waitFor()
+  } finally {
+    state.isStalled = false
+  }
 })
 
 await step('清除缓存后重新加载, 退出后可再次登录', async () => {

@@ -76,8 +76,14 @@ async function run<T>(mode: IDBTransactionMode, operate: (store: IDBObjectStore)
   }
 }
 
+/** 数据库多久没有响应时视为没有缓存 */
+const READ_TIMEOUT = 1500
+
 export const readCache = (key: string) =>
-  run<CacheEntry>('readonly', store => store.get(key) as IDBRequest<CacheEntry>)
+  Promise.race([
+    run<CacheEntry>('readonly', store => store.get(key) as IDBRequest<CacheEntry>),
+    new Promise<undefined>(resolve => setTimeout(resolve, READ_TIMEOUT))
+  ])
 
 export const writeCache = (key: string, entry: CacheEntry) =>
   run('readwrite', store => store.put(entry, key))
