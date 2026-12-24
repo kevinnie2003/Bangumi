@@ -515,6 +515,29 @@ await step('弹窗内并排的长列表在各自列内滚动, 不遮挡标题与
   await page.waitForSelector('[data-scene="TinygrailItems"]', { state: 'detached' })
 })
 
+await step('长按弹出面板后松手, 不会点中面板内容', async () => {
+  const clicks = await page.evaluate(() => {
+    const scene = [...document.querySelectorAll('[data-scene]')].pop()
+    const panel = document.createElement('div')
+    let count = 0
+    panel.addEventListener('click', () => (count += 1))
+    const down = target => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    const click = () => {
+      count = 0
+      panel.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+      return count
+    }
+    down(scene.firstElementChild)
+    document.body.append(panel)
+    const release = click()
+    down(panel)
+    const tap = click()
+    panel.remove()
+    return { release, tap }
+  })
+  assert.deepEqual(clicks, { release: 0, tap: 1 })
+})
+
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {
   const authorized = () =>
     requests.some(
