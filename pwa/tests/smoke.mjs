@@ -88,6 +88,9 @@ globalThis.fetch = async (input, init = {}) => {
     await new Promise(resolve => setTimeout(resolve, 400))
     return json({ id: 1, username: 'smoke', nickname: '冒烟测试', avatar: {}, sign: '', usergroup: 10 })
   }
+  if (url.host === 'api.bgm.tv' && url.pathname === '/collection/1') {
+    return json({ status: { id: 2, type: 'collect', name: '看过' }, rating: 8, comment: '冒烟评语'.repeat(60), tag: [] })
+  }
   return json({}, 404)
 }
 
@@ -140,6 +143,11 @@ const tapTab = name => {
 /** 当前最上层页面中可见的文字 */
 const visible = text =>
   page.locator('[data-scene]').last().getByText(text, { exact: true }).filter({ visible: true }).first()
+
+const center = async locator => {
+  const { x, y, width, height } = await locator.boundingBox()
+  return [x + width / 2, y + height / 2]
+}
 
 await step('启动并移除启动图', async () => {
   await page.goto(url)
@@ -224,10 +232,6 @@ await step('登录后时光机直接显示收藏列表, 且可切换状态', asy
 await step('时光机可通过菜单切换到游戏, 点击菜单外部只关闭菜单', async () => {
   /** 菜单选项, 与列表中的同名文字以可见层级区分 */
   const option = text => page.getByText(text, { exact: true }).filter({ visible: true }).last()
-  const center = async locator => {
-    const { x, y, width, height } = await locator.boundingBox()
-    return [x + width / 2, y + height / 2]
-  }
 
   // 类型按钮位于「想看」左侧
   const [wishX, wishY] = await center(visible('想看'))
@@ -252,6 +256,45 @@ await step('时光机可通过菜单切换到游戏, 点击菜单外部只关闭
   await page.touchscreen.tap(x, y)
   await visible('冒烟在玩游戏').waitFor()
   await shot('menu-game')
+})
+
+await step('条目页各区块只渲染一次, 评语按行数截断', async () => {
+  await page.touchscreen.tap(...(await center(visible('冒烟在玩游戏'))))
+  await page.waitForSelector('[data-scene="Subject"]')
+  await page.getByText(/^(冒烟评语)+$/).filter({ visible: true }).first().waitFor()
+  await page.waitForTimeout(1000)
+  await shot('subject')
+
+  const { titles, duplicated, leaked } = await page.evaluate(() => {
+    const scene = document.querySelector('[data-scene="Subject"]')
+    const elements = [...scene.querySelectorAll('*')]
+    const titles = elements.filter(e => !e.children.length && e.textContent.trim() === '收藏').length
+
+    // 同级重复的 React key 会使区块残留或重复
+    const duplicated = []
+    const stack = [scene[Object.keys(scene).find(key => key.startsWith('__reactFiber'))]]
+    while (stack.length) {
+      const keys = new Set()
+      for (let child = stack.pop().child; child; child = child.sibling) {
+        if (child.key !== null && keys.has(child.key)) duplicated.push(child.key)
+        keys.add(child.key)
+        stack.push(child)
+      }
+    }
+
+    const leaked = elements.filter(element => {
+      const { webkitLineClamp, paddingBottom } = getComputedStyle(element)
+      return webkitLineClamp !== 'none' && parseFloat(paddingBottom) > 0
+    }).length
+    return { titles, duplicated, leaked }
+  })
+  assert.equal(titles, 1, '收藏区块重复')
+  assert.deepEqual(duplicated, [])
+  assert.equal(leaked, 0, '截断的文字露出下一行')
+
+  // 页面左上角的返回按钮
+  await page.touchscreen.tap(22, 42)
+  await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
 })
 
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {

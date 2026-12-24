@@ -1,6 +1,6 @@
 /**
  * Text: 在 react-native-web 的基础上补齐 onTextLayout (按行给出文字与坐标),
- * 并对齐 Yoga 的测量方式: 横向排列时文字最宽不超过父级
+ * 并对齐原生的排版: 横向排列时文字最宽不超过父级, 多行截断不受内边距影响
  */
 import { useCallback, useEffect, useRef } from 'react'
 import { StyleSheet, Text as RNWText } from 'react-native-web'
@@ -80,12 +80,30 @@ function MeasuredText({ ref, onTextLayout, ...props }) {
     return () => observer.disconnect()
   }, [props.children])
 
-  return <RNWText {...props} ref={setRef} style={[styles.text, props.style]} />
+  return <BaseText {...props} ref={setRef} />
+}
+
+const hasPaddingBottom = style => {
+  const { padding, paddingVertical, paddingBottom } = StyleSheet.flatten(style) || {}
+  return !!(paddingBottom ?? paddingVertical ?? padding)
+}
+
+function BaseText({ numberOfLines, children, style, ...props }) {
+  // -webkit-line-clamp 会在底部内边距里露出下一行, 截断放到不带内边距的内层
+  const inner = numberOfLines > 1 && hasPaddingBottom(style)
+  return (
+    <RNWText
+      {...props}
+      numberOfLines={inner ? undefined : numberOfLines}
+      style={[styles.text, style]}
+    >
+      {inner ? <RNWText numberOfLines={numberOfLines}>{children}</RNWText> : children}
+    </RNWText>
+  )
 }
 
 export default function Text(props) {
-  if (props.onTextLayout) return <MeasuredText {...props} />
-  return <RNWText {...props} style={[styles.text, props.style]} />
+  return props.onTextLayout ? <MeasuredText {...props} /> : <BaseText {...props} />
 }
 
 const styles = StyleSheet.create({

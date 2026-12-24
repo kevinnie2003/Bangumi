@@ -123,5 +123,11 @@ config.transformer.assetPlugins = [
   require.resolve('./scripts/asset-path-plugin.js')
 ]
 config.transformer.getTransformOptions = upstream.transformer.getTransformOptions
+// 与 Hermes 一致保留函数名, 上游用组件名作为 React key
+config.transformer.minifierConfig = {
+  ...config.transformer.minifierConfig,
+  keep_classnames: true,
+  keep_fnames: true
+}
 
 module.exports = config
