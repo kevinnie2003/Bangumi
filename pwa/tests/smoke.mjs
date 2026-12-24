@@ -515,6 +515,24 @@ await step('弹窗内并排的长列表在各自列内滚动, 不遮挡标题与
   await page.waitForSelector('[data-scene="TinygrailItems"]', { state: 'detached' })
 })
 
+await step('横向排列的过长文字不超出所在的行', async () => {
+  const width = await page.evaluate(() => {
+    const row = document.createElement('div')
+    row.className = 'css-g5y9jx r-18u37iz'
+    row.style.width = '200px'
+    row.innerHTML = '<div class="css-g5y9jx"><div class="css-146c3p1"></div></div>'
+    const [text] = row.firstElementChild.children
+    text.textContent = '冒烟'.repeat(60)
+    text.style.whiteSpace = 'nowrap'
+    text.style.overflow = 'hidden'
+    document.body.append(row)
+    const { width } = text.getBoundingClientRect()
+    row.remove()
+    return width
+  })
+  assert.equal(width, 200)
+})
+
 await step('长按弹出面板后松手, 不会点中面板内容', async () => {
   const clicks = await page.evaluate(() => {
     const scene = [...document.querySelectorAll('[data-scene]')].pop()

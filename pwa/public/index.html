@@ -52,6 +52,10 @@
       :where(.r-1w6e6rj > *, [data-wrap] > *) {
         max-width: 100%;
       }
+      /* 横向容器 (r-18u37iz 为 flex-direction: row) 中包裹文字 (css-146c3p1) 的子项最宽不超过容器, 与 Yoga 一致 */
+      :where(.r-18u37iz > :has(> .css-146c3p1), [style*='flex-flow: row'] > :has(> .css-146c3p1)) {
+        max-width: 100%;
+      }
       /* 按内容收缩的纵向容器内, 子项含占满宽度的内容时占满可用宽度, 与 Yoga 一致
          (r-13qz1uu 为 width: 100%, r-u8s1d 为 position: absolute) */
       :where([data-shrink] > :not(.r-u8s1d):has(> .r-13qz1uu:not(.r-u8s1d), > [data-fill])) {

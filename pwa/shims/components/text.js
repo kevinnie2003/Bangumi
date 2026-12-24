@@ -1,6 +1,6 @@
 /**
  * Text: 在 react-native-web 的基础上补齐 onTextLayout (按行给出文字与坐标),
- * 并对齐原生的排版: 横向排列时文字最宽不超过父级, 多行截断不受文字框高度影响, 行内文字只保留文字属性
+ * 并对齐原生的排版: 横向排列时文字最宽不超过父级且默认不被压缩, 多行截断不受文字框高度影响, 行内文字只保留文字属性
  */
 import { useCallback, useContext, useEffect, useRef } from 'react'
 import { StyleSheet, Text as RNWText } from 'react-native-web'
@@ -111,6 +111,17 @@ function getInlineStyle(style) {
   return result
 }
 
+/** 文字连同横向外边距最宽不超过父级; 指定了宽度的, 以及绝对定位的单行标签除外 */
+function getMaxWidthStyle(style) {
+  const { width, position, whiteSpace, margin, marginHorizontal, marginLeft, marginRight } =
+    StyleSheet.flatten(style) || {}
+  if (width !== undefined || (position === 'absolute' && whiteSpace === 'nowrap')) return undefined
+
+  const horizontal = marginHorizontal ?? margin
+  const gap = (Number(marginLeft ?? horizontal) || 0) + (Number(marginRight ?? horizontal) || 0)
+  return gap > 0 ? { maxWidth: `calc(100% - ${gap}px)` } : styles.text
+}
+
 function BaseText({ numberOfLines, children, style, ...props }) {
   if (useContext(TextAncestorContext)) {
     return (
@@ -126,7 +137,7 @@ function BaseText({ numberOfLines, children, style, ...props }) {
     <RNWText
       {...props}
       numberOfLines={inner ? undefined : numberOfLines}
-      style={StyleSheet.flatten(style)?.width === undefined ? [styles.text, style] : style}
+      style={[getMaxWidthStyle(style), !numberOfLines && styles.noShrink, style]}
     >
       {inner ? <RNWText numberOfLines={numberOfLines}>{children}</RNWText> : children}
     </RNWText>
@@ -138,5 +149,6 @@ export default function Text(props) {
 }
 
 const styles = StyleSheet.create({
-  text: { maxWidth: '100%' }
+  text: { maxWidth: '100%' },
+  noShrink: { flexShrink: 0 }
 })
