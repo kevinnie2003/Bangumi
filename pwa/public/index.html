@@ -66,6 +66,10 @@
         align-self: stretch;
         justify-content: flex-end;
       }
+      /* svg 与 View 一样按先后顺序叠放, 不被前面绝对定位的背景盖住 */
+      :where(svg) {
+        position: relative;
+      }
       /* 标签页文字不换行: 选中态加粗后略宽于未选中态 */
       [role='tab'] [dir] {
         white-space: nowrap;

@@ -533,6 +533,30 @@ await step('横向排列的过长文字不超出所在的行', async () => {
   assert.equal(width, 200)
 })
 
+await step('小圣杯首页滚动范围不超出内容, svg 不被背景盖住', async () => {
+  await navigate('push', 'Tinygrail', {})
+  await page.locator('[data-scene=Tinygrail]').getByText('ICO 榜单').waitFor()
+  const result = await page.evaluate(() => {
+    const scene = document.querySelector('[data-scene=Tinygrail]')
+    const scroller = [...scene.querySelectorAll('*')].find(
+      item => getComputedStyle(item).overflowY === 'auto' && item.clientHeight > 300
+    )
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    scene.append(svg)
+    const { position } = getComputedStyle(svg)
+    svg.remove()
+    return {
+      extra:
+        scroller.scrollHeight -
+        Math.max(scroller.clientHeight, scroller.firstElementChild.offsetHeight),
+      position
+    }
+  })
+  assert.deepEqual(result, { extra: 0, position: 'relative' })
+  await navigate('goBack')
+  await page.locator('[data-scene=Tinygrail]').waitFor({ state: 'detached' })
+})
+
 await step('长按弹出面板后松手, 不会点中面板内容', async () => {
   const clicks = await page.evaluate(() => {
     const scene = [...document.querySelectorAll('[data-scene]')].pop()

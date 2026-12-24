@@ -212,6 +212,23 @@ export default function ScrollView({
     }
   }, [])
 
+  // react-native-web 在滚动停止后会再派发一次事件, 位置与尺寸都没有变化时原生不会派发
+  const lastScroll = useRef('')
+  const handleScroll = event => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
+    const key = [
+      contentOffset.x,
+      contentOffset.y,
+      contentSize.width,
+      contentSize.height,
+      layoutMeasurement.width,
+      layoutMeasurement.height
+    ].join()
+    if (key === lastScroll.current) return
+    lastScroll.current = key
+    onScroll(event)
+  }
+
   const indicator = usePullToRefresh(nodeRef, horizontal ? null : refreshControl)
 
   return (
@@ -224,7 +241,7 @@ export default function ScrollView({
         bounces === false && styles.noBounce
       ]}
       scrollEventThrottle={props.scrollEventThrottle || 16}
-      onScroll={onScroll}
+      onScroll={typeof onScroll === 'function' ? handleScroll : onScroll}
     >
       {children}
       {indicator}
