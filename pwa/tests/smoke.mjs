@@ -1,0 +1,224 @@
+/**
+ * 冒烟测试: 以 iPhone 视口打开 dist/, 上游接口全部由本地模拟, 不访问外网
+ *
+ * node tests/smoke.mjs            Chromium
+ * BROWSER=webkit node tests/smoke.mjs
+ */
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { startServer } from './server.mjs'
+
+const playwright = createRequire(import.meta.url)('playwright')
+const browserName = process.env.BROWSER || 'chromium'
+const OUTPUT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'output')
+mkdirSync(OUTPUT_DIR, { recursive: true })
+
+const GIF = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')
+const HOST = 'https://bgm.tv'
+const requests = []
+
+const html = (body, headers = []) =>
+  new Response(`<!DOCTYPE html><html><head></head><body>${body}</body></html>`, {
+    headers: [['Content-Type', 'text/html; charset=utf-8'], ...headers]
+  })
+const json = (data, status = 200) => Response.json(data, { status })
+const formhash = value => `<form><input type="hidden" name="formhash" value="${value}"></form>`
+
+/** 模拟的上游: 实现密码登录与授权所需的接口, 其余返回空内容 */
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(input)
+  const headers = new Headers(init.headers)
+  const method = init.method || 'GET'
+  const body = init.body ? new TextDecoder().decode(init.body) : ''
+  requests.push({ method, url, headers, body: new URLSearchParams(body) })
+
+  if (url.origin === HOST) {
+    switch (`${method} ${url.pathname}`) {
+      case 'GET /settings':
+        return html('', [['Set-Cookie', 'chii_sid=S1; expires=Fri, 01-Jan-2027 00:00:00 GMT; path=/']])
+      case 'GET /login':
+        return html(formhash('LOGIN'), [['Set-Cookie', 'chii_sec_id=SEC; path=/']])
+      case 'GET /signup/captcha':
+        return new Response(GIF, { headers: { 'Content-Type': 'image/gif' } })
+      case 'POST /FollowTheRabbit':
+        return new Response(null, {
+          status: 302,
+          headers: [
+            ['Location', `${HOST}/`],
+            ['Set-Cookie', 'chii_auth=AUTH; path=/; HttpOnly']
+          ]
+        })
+      case 'GET /oauth/authorize':
+        return html(formhash('OAUTH'))
+      case 'POST /oauth/authorize':
+        return new Response(null, { status: 302, headers: { Location: `${HOST}/dev/app?code=CODE` } })
+      case 'POST /oauth/access_token':
+        return json({
+          access_token: 'TOKEN',
+          refresh_token: 'REFRESH',
+          expires_in: 604800,
+          token_type: 'Bearer',
+          scope: null,
+          user_id: 1
+        })
+      default:
+        return html('')
+    }
+  }
+  if (url.host === 'api.bgm.tv' && url.pathname === '/user/1') {
+    return json({ id: 1, username: 'smoke', nickname: '冒烟测试', avatar: {}, sign: '', usergroup: 10 })
+  }
+  return json({}, 404)
+}
+
+const { server, url } = await startServer()
+const browser = await playwright[browserName].launch()
+const context = await browser.newContext({
+  ...playwright.devices['iPhone 14 Pro'],
+  defaultBrowserType: undefined,
+  locale: 'zh-CN',
+  timezoneId: 'Asia/Shanghai'
+})
+await context.addInitScript(() =>
+  Object.defineProperty(navigator, 'standalone', { value: true })
+)
+// 只允许访问本地服务器
+await context.route(
+  address => !address.href.startsWith(url),
+  route => route.abort()
+)
+
+const page = await context.newPage()
+page.setDefaultTimeout(20000)
+const errors = []
+page.on('pageerror', error => errors.push(error.stack || error.message))
+
+const step = async (name, run) => {
+  const start = Date.now()
+  try {
+    await run()
+    console.log(`✔ ${name} (${Date.now() - start}ms)`)
+  } catch (error) {
+    await page.screenshot({ path: path.join(OUTPUT_DIR, 'failure.png') }).catch(() => {})
+    const recent = requests.slice(-12).map(item => `${item.method} ${item.url.href}`)
+    console.error(
+      `✘ ${name}\n${error.stack}\n页面异常:\n${errors.slice(0, 5).join('\n') || '无'}\n最近请求:\n${recent.join('\n')}`
+    )
+    process.exit(1)
+  }
+}
+const find = (method, pathname) =>
+  requests.find(item => item.method === method && item.url.pathname === pathname)
+const shot = name => page.screenshot({ path: path.join(OUTPUT_DIR, `${browserName}-${name}.png`) })
+
+const TABS = ['发现', '时间胶囊', '进度', '超展开', '时光机']
+const tapTab = name => {
+  const { width, height } = page.viewportSize()
+  return page.touchscreen.tap((width / TABS.length) * (TABS.indexOf(name) + 0.5), height - 28)
+}
+
+/** 当前最上层页面中可见的文字 */
+const visible = text =>
+  page.locator('[data-scene]').last().getByText(text, { exact: true }).filter({ visible: true }).first()
+
+await step('启动并移除启动图', async () => {
+  await page.goto(url)
+  await page.waitForSelector('#splash', { state: 'detached' })
+  await page.waitForSelector('[data-scene]')
+  await shot('home')
+})
+
+await step('底部五个标签页可切换', async () => {
+  for (const name of TABS) {
+    await tapTab(name)
+    await page.waitForFunction(
+      label =>
+        [...document.querySelectorAll('*')].some(
+          node =>
+            !node.children.length &&
+            node.textContent.trim() === label &&
+            node.getBoundingClientRect().top > innerHeight - 90
+        ),
+      name
+    )
+  }
+})
+
+await step('登录: 取得表单码与验证码图片', async () => {
+  await visible('重新登录').tap()
+  await visible('账号登录').tap()
+  await page.waitForSelector('img[src^="data:image/gif;base64,R0lGOD"], [style*="data:image/gif;base64,R0lGOD"]', {
+    state: 'attached'
+  })
+  await shot('login')
+  const login = find('GET', '/login')
+  assert.match(login.headers.get('cookie'), /chii_sid=S1/)
+  assert.match(login.headers.get('user-agent'), /Mozilla/)
+  assert.equal(login.headers.get('sec-fetch-mode'), 'navigate')
+})
+
+await step('登录: 提交、授权并换取 token', async () => {
+  await page.getByPlaceholder('Email').fill('smoke@example.com')
+  await page.getByPlaceholder('密码').fill('password')
+  await page.getByPlaceholder('验证码').fill('abcde')
+  await visible('登录').tap()
+  await page.waitForSelector('[data-scene="LoginV2"]', { state: 'detached', timeout: 15000 })
+
+  const submit = find('POST', '/FollowTheRabbit')
+  assert.equal(submit.body.get('formhash'), 'LOGIN')
+  assert.equal(submit.body.get('captcha_challenge_field'), 'abcde')
+  assert.match(submit.headers.get('cookie'), /chii_sid=S1/)
+  assert.match(submit.headers.get('cookie'), /chii_sec_id=SEC/)
+  assert.equal(submit.headers.get('origin'), HOST)
+  assert.equal(submit.headers.get('referer'), `${HOST}/login`)
+
+  assert.match(find('GET', '/oauth/authorize').headers.get('cookie'), /chii_auth=AUTH/)
+  assert.equal(find('POST', '/oauth/authorize').body.get('formhash'), 'OAUTH')
+  assert.equal(find('POST', '/oauth/access_token').body.get('code'), 'CODE')
+})
+
+await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {
+  const authorized = () =>
+    requests.some(item => item.url.host === 'api.bgm.tv' && /TOKEN/.test(item.headers.get('authorization')))
+  await page.waitForTimeout(1500)
+  assert.ok(authorized(), '接口请求未携带 token')
+  await shot('logged-in')
+
+  requests.length = 0
+  await page.reload()
+  await page.waitForSelector('#splash', { state: 'detached' })
+  await page.waitForTimeout(1500)
+  await tapTab('超展开')
+  await page.waitForTimeout(2000)
+  assert.ok(authorized(), '重启后丢失登录状态')
+  assert.ok(
+    requests.some(item => /chii_auth=AUTH/.test(item.headers.get('cookie') || '')),
+    '重启后丢失 cookie'
+  )
+})
+
+// Playwright 的 WebKit 不支持在离线状态下由 Service Worker 响应页面跳转
+if (browserName === 'chromium') {
+  await step('离线时可从 Service Worker 启动', async () => {
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await new Promise(resolve => {
+      server.close(resolve)
+      server.closeAllConnections()
+    })
+    await page.reload()
+    await page.waitForSelector('#splash', { state: 'detached' })
+    await page.waitForSelector('[data-scene]')
+  })
+}
+
+await step('没有未捕获的页面异常', async () => {
+  assert.deepEqual(errors, [])
+})
+
+await browser.close()
+server.close()
+process.exit(0)

@@ -3,7 +3,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +24,7 @@ function walk(dir) {
 }
 const toUrl = file => `/${path.relative(DIST_DIR, file).split(path.sep).join('/')}`
 
+rmSync(path.join(DIST_DIR, 'metadata.json'), { force: true })
 const files = walk(DIST_DIR)
 const html = readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8')
 if (!/<script[^>]+src="\/_expo\//.test(html)) throw new Error('index.html 未引用入口脚本')
@@ -50,11 +51,6 @@ writeFileSync(
   `self.__PRECACHE__ = ${JSON.stringify(precache)}\n` +
     readFileSync(swFile, 'utf8').replace('__VERSION__', version)
 )
-
-for (const name of ['metadata.json']) {
-  const file = path.join(DIST_DIR, name)
-  if (existsSync(file)) rmSync(file)
-}
 
 const total = files.reduce((sum, file) => sum + statSync(file).size, 0)
 console.log(
