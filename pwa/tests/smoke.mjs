@@ -27,6 +27,13 @@ const html = (body, headers = []) =>
 const json = (data, status = 200) => Response.json(data, { status })
 const formhash = value => `<form><input type="hidden" name="formhash" value="${value}"></form>`
 
+/** 收藏列表页: 与 bgm.tv 一致, 带筛选参数时必须登录 */
+const collections = (headers, name) =>
+  /chii_auth=AUTH/.test(headers.get('cookie') || '')
+    ? html(`<ul id="browserItemList" class="browserFull"><li id="item_1" class="item">
+        <h3><a href="/subject/1" class="l">${name}</a></h3></li></ul><div id="columnSubjectBrowserB"></div>`)
+    : html('<div id="colunmNotice">抱歉，当前操作需要您 <a href="/login">登录</a> 后才能继续进行</div>')
+
 /** 模拟的上游: 实现密码登录与授权所需的接口, 其余返回空内容 */
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(input)
@@ -64,11 +71,19 @@ globalThis.fetch = async (input, init = {}) => {
           scope: null,
           user_id: 1
         })
+      case 'GET /anime/list/1/do':
+        return new Response(null, { status: 302, headers: { Location: `${HOST}/anime/list/smoke/do` } })
+      case 'GET /anime/list/smoke/do':
+        return collections(headers, '冒烟在看条目')
+      case 'GET /anime/list/smoke/collect':
+        return collections(headers, '冒烟看过条目')
       default:
         return html('')
     }
   }
   if (url.host === 'api.bgm.tv' && url.pathname === '/user/1') {
+    // 用户信息晚于收藏统计返回, 列表会先以数字 ID 请求
+    await new Promise(resolve => setTimeout(resolve, 400))
     return json({ id: 1, username: 'smoke', nickname: '冒烟测试', avatar: {}, sign: '', usergroup: 10 })
   }
   return json({}, 404)
@@ -195,6 +210,15 @@ await step('登录: 提交、授权并换取 token', async () => {
   assert.equal(find('POST', '/oauth/access_token').body.get('code'), 'CODE')
 })
 
+await step('登录后时光机直接显示收藏列表, 且可切换状态', async () => {
+  await visible('冒烟在看条目').waitFor()
+  // 标签文字有常态与选中态两层, 按坐标点击
+  const { x, y, width, height } = await visible('看过').boundingBox()
+  await page.touchscreen.tap(x + width / 2, y + height / 2)
+  await visible('冒烟看过条目').waitFor()
+  await shot('collections')
+})
+
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {
   const authorized = () =>
     requests.some(item => item.url.host === 'api.bgm.tv' && /TOKEN/.test(item.headers.get('authorization')))
@@ -213,6 +237,8 @@ await step('登录后的请求携带 token 与 cookie, 且重启后保持登录'
     requests.some(item => /chii_auth=AUTH/.test(item.headers.get('cookie') || '')),
     '重启后丢失 cookie'
   )
+  await tapTab('时光机')
+  await visible('冒烟看过条目').waitFor()
 })
 
 // Playwright 的 WebKit 不支持在离线状态下由 Service Worker 响应页面跳转

@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import './server.mjs'
 
 const { parseSetCookie, toProxyHeader, toProxyUrl } = await import('../runtime/network.js')
+const { default: fetchPolyfill } = await import('../overrides/src/utils/thirdParty/fetch-polyfill.js')
 const { fetchForFrame } = await import('../runtime/frame-bridge.js')
 const base = new URL('https://pwa.example.com/')
 
@@ -51,4 +52,40 @@ test('fetchForFrame: 内嵌网页只能读取自身域名', async t => {
     assert.ok((await fetchForFrame(url, frame)).error, url)
   }
   assert.equal(urls.length, 1)
+})
+
+test('fetchPolyfill: 保留 Cookie / Referer 与响应的 set-cookie', async t => {
+  const native = globalThis.XMLHttpRequest
+  t.after(() => (globalThis.XMLHttpRequest = native))
+  const sent = { headers: {} }
+  globalThis.XMLHttpRequest = class {
+    open(method, url) {
+      Object.assign(sent, { method, url })
+    }
+    setRequestHeader(name, value) {
+      sent.headers[name] = value
+    }
+    getAllResponseHeaders() {
+      return 'content-type: text/html\r\nset-cookie: a=1; path=/\r\n'
+    }
+    send(body) {
+      Object.assign(sent, { body, timeout: this.timeout })
+      Object.assign(this, { status: 200, statusText: 'OK', responseText: '内容', responseURL: 'https://bgm.tv/b' })
+      this.onload()
+    }
+  }
+
+  const headers = { Cookie: 'chii_auth=1', Referer: 'https://bgm.tv', 'User-Agent': undefined }
+  const response = await fetchPolyfill('https://bgm.tv/a', { method: 'POST', headers, body: 'x=1', timeout: 8000 })
+  assert.deepEqual(sent, {
+    method: 'POST',
+    url: 'https://bgm.tv/a',
+    headers: { Cookie: 'chii_auth=1', Referer: 'https://bgm.tv' },
+    body: 'x=1',
+    timeout: 8000
+  })
+  assert.equal(response.url, 'https://bgm.tv/b')
+  assert.equal(response.headers.map['set-cookie'], 'a=1; path=/')
+  assert.equal(response.headers.get('content-type'), 'text/html')
+  assert.equal(await response.text(), '内容')
 })
