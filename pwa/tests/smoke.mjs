@@ -105,6 +105,26 @@ globalThis.fetch = async (input, init = {}) => {
       usergroup: 10
     })
   }
+  if (url.host === 'api.bgm.tv' && url.pathname === '/subject/2') {
+    return json({
+      id: 2,
+      type: 2,
+      name: '冒烟动画',
+      name_cn: '冒烟动画',
+      eps_count: 12,
+      eps: Array.from({ length: 12 }, (_, index) => ({
+        id: 100 + index,
+        type: 0,
+        sort: index + 1,
+        name: `EP${index + 1}`,
+        status: 'Air',
+        airdate: '2020-01-01'
+      }))
+    })
+  }
+  if (url.host === 'api.bgm.tv' && url.pathname === '/collection/2') {
+    return json({ status: { id: 3, type: 'do', name: '在看' }, rating: 0, comment: '', tag: [] })
+  }
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/1') {
     return json({
       status: { id: 2, type: 'collect', name: '看过' },
@@ -415,10 +435,44 @@ await step('点按搜索入口与回复栏后弹出键盘', async () => {
   await page.waitForTimeout(1000)
   await page.touchscreen.tap(width / 2, height - 60)
   await waitForKeyboard('新吐槽')
+  await page.keyboard.type('hello', { delay: 60 })
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { value, selectionStart } = document.activeElement
+      return [value, selectionStart]
+    }),
+    ['hello', 5],
+    '输入内容或光标位置错误'
+  )
   await shot('keyboard')
   await navigate('goBack')
   await page.waitForSelector('[data-scene="Say"]', { state: 'detached' })
   await tapTab('时光机')
+})
+
+await step('进度输入框可点按, 自动滚动时不收起键盘, 且可提交', async () => {
+  await navigate('push', 'Subject', { subjectId: '2' })
+  const input = page.locator('[data-scene="Subject"] input[placeholder="0"]')
+  await input.waitFor()
+  await page.waitForTimeout(1000)
+  await input.evaluate(element => element.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(500)
+  await page.touchscreen.tap(...(await center(input)))
+  await waitForKeyboard('0')
+  await input.evaluate(element => element.scrollIntoView({ block: 'end' }))
+  await page.waitForTimeout(500)
+  await waitForKeyboard('0')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('12', { delay: 60 })
+  await shot('progress')
+
+  requests.length = 0
+  await page.touchscreen.tap(...(await center(visible('更新'))))
+  await page.waitForTimeout(1000)
+  const { body } = find('POST', '/subject/set/watched/2') || {}
+  assert.equal(body?.get('watchedeps'), '12', '未提交进度')
+  await navigate('goBack')
+  await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
 })
 
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {

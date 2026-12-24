@@ -75,6 +75,12 @@ function shrinkAncestors(node) {
   }
 }
 
+/** 收起键盘 */
+function dismissKeyboard() {
+  const active = document.activeElement
+  if (/^(INPUT|TEXTAREA)$/.test(active?.tagName)) active.blur()
+}
+
 export default function ScrollView({
   ref,
   refreshControl,
@@ -86,6 +92,7 @@ export default function ScrollView({
   onScrollEndDrag,
   onMomentumScrollBegin,
   onMomentumScrollEnd,
+  keyboardDismissMode,
   children,
   ...props
 }) {
@@ -112,7 +119,8 @@ export default function ScrollView({
     onMomentumScrollBegin,
     onMomentumScrollEnd,
     snapToInterval,
-    horizontal
+    horizontal,
+    keyboardDismissMode
   }
 
   useLayoutEffect(() => {
@@ -164,6 +172,8 @@ export default function ScrollView({
       if (event.target !== node) return
       if (touching && !dragging) {
         dragging = true
+        // react-native-web 在任意滚动时都会收起键盘, 包括聚焦后自动滚动到输入框
+        if (handlers.current.keyboardDismissMode === 'on-drag') dismissKeyboard()
         handlers.current.onScrollBeginDrag?.(createEvent(node))
       }
       schedule()

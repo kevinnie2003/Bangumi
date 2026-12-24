@@ -47,6 +47,22 @@ export function getImageSize(source, success, failure) {
   image.src = src
 }
 
+/**
+ * 同一帧内完成加载的图片合并通知
+ *
+ * 上游对每张图片同步更新一次, 长列表从缓存加载几十张时会超出 React 的连续更新上限
+ */
+let settled = []
+function notifySettled(callback) {
+  settled.push(callback)
+  if (settled.length > 1) return
+  requestAnimationFrame(() => {
+    const callbacks = settled
+    settled = []
+    callbacks.forEach(item => item())
+  })
+}
+
 export function Image({
   ref,
   style,
@@ -89,14 +105,18 @@ export function Image({
 
   const handleLoad = event => {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget
-    setLoaded(true)
-    handlers.current.onLoad?.({ cacheType: 'none', source: { url: src, width, height } })
-    handlers.current.onLoadEnd?.()
-    handlers.current.onDisplay?.()
+    notifySettled(() => {
+      setLoaded(true)
+      handlers.current.onLoad?.({ cacheType: 'none', source: { url: src, width, height } })
+      handlers.current.onLoadEnd?.()
+      handlers.current.onDisplay?.()
+    })
   }
   const handleError = () => {
-    handlers.current.onError?.({ error: `图片加载失败: ${src}` })
-    handlers.current.onLoadEnd?.()
+    notifySettled(() => {
+      handlers.current.onError?.({ error: `图片加载失败: ${src}` })
+      handlers.current.onLoadEnd?.()
+    })
   }
 
   const flat = StyleSheet.flatten(style) || {}

@@ -11,7 +11,11 @@ import { getMemoryFile } from './expo-file-system/legacy'
 import { getImageSize, resolveSource } from './expo-image'
 import ScrollViewComponent from './components/scroll-view'
 import TextComponent from './components/text'
-import { FlatList as FlatListComponent, SectionList as SectionListComponent } from './components/lists'
+import TextInputComponent from './components/text-input'
+import {
+  FlatList as FlatListComponent,
+  SectionList as SectionListComponent
+} from './components/lists'
 
 export * from 'react-native-web'
 
@@ -39,6 +43,8 @@ export const Platform = {
 export { Alert }
 
 export const Text = TextComponent
+
+export const TextInput = TextInputComponent
 
 export const Image = Object.assign(props => <RNW.Image {...props} />, {
   getSize: (uri, success, failure) => getImageSize({ uri }, success, failure),
@@ -68,8 +74,7 @@ export const Animated = {
 }
 
 /** 原生 View 的 overflow: 'scroll' 等同裁切, 不会产生滚动容器 */
-const toClipped = style =>
-  style?.overflow === 'scroll' ? { ...style, overflow: 'hidden' } : style
+const toClipped = style => (style?.overflow === 'scroll' ? { ...style, overflow: 'hidden' } : style)
 
 export const StyleSheet = Object.assign(Object.create(RNWStyleSheet), RNWStyleSheet, {
   hairlineWidth: 1 / (window.devicePixelRatio || 1),
@@ -145,7 +150,10 @@ export const Share = {
 }
 
 export const ActionSheetIOS = {
-  showActionSheetWithOptions({ title, message, options, cancelButtonIndex, destructiveButtonIndex }, callback) {
+  showActionSheetWithOptions(
+    { title, message, options, cancelButtonIndex, destructiveButtonIndex },
+    callback
+  ) {
     const destructive = [].concat(destructiveButtonIndex ?? [])
     Alert.alert(
       title,

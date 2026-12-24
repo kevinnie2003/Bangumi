@@ -158,7 +158,8 @@ export default class Action extends Fetch {
           submit: 'submit'
         }
       },
-      success
+      success,
+      () => success?.('')
     )
   }
 
@@ -180,7 +181,8 @@ export default class Action extends Fetch {
           submit: 'submit'
         }
       },
-      success
+      success,
+      () => success?.('')
     )
   }
 

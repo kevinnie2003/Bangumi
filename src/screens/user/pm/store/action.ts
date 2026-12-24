@@ -177,6 +177,19 @@ export default class Action extends Fetch {
     })
   }
 
+  /** 发送失败后恢复输入内容 */
+  recoveryContent = (content: string) => {
+    info('发送失败，请重试')
+    this.setState({
+      value: ''
+    })
+    setTimeout(() => {
+      this.setState({
+        value: content
+      })
+    }, 160)
+  }
+
   /** 提交 */
   doSubmit = (content: string, navigation: Navigation) => {
     if (this.userId) {
@@ -219,7 +232,8 @@ export default class Action extends Fetch {
         })
 
         t('短信.新短信')
-      }
+      },
+      () => this.recoveryContent(content)
     )
   }
 
@@ -238,7 +252,7 @@ export default class Action extends Fetch {
     }
     if (thread) data.redirect_thread = thread
 
-    userStore.doPM(data, async () => {
+    const success = async () => {
       this.setState({
         value: ''
       })
@@ -252,6 +266,7 @@ export default class Action extends Fetch {
       this.scrollToBottom()
 
       t('短信.回复短信')
-    })
+    }
+    userStore.doPM(data, success, () => this.recoveryContent(content))
   }
 }

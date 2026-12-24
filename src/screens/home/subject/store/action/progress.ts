@@ -32,6 +32,7 @@ export default class Progress extends Collection {
       })
     } catch (error) {
       info('更新失败，请重试')
+      this.afterEpsFlip()
       return
     }
 
@@ -120,6 +121,7 @@ export default class Progress extends Collection {
       })
     } catch (error) {
       info('更新失败，请重试')
+      this.afterEpsFlip()
       return
     }
     this.refreshProgress()
