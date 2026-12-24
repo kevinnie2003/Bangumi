@@ -57,6 +57,11 @@
       :where([data-shrink] > :not(.r-u8s1d):has(> .r-13qz1uu:not(.r-u8s1d), > [data-fill])) {
         width: -webkit-fill-available;
       }
+      /* 底部对齐的横向容器中, 子项内的百分比高度按容器高度计算, 与 Yoga 一致 */
+      :where([data-end] > :has(> [style*='height: '][style*='%'])) {
+        align-self: stretch;
+        justify-content: flex-end;
+      }
       /* 标签页文字不换行: 选中态加粗后略宽于未选中态 */
       [role='tab'] [dir] {
         white-space: nowrap;

@@ -55,14 +55,24 @@ function getScrollStyle(style) {
 
 /**
  * Yoga 会把自动高度的容器限制在可用高度以内, CSS 默认不收缩而直接溢出,
- * 这里让滚动容器的各层父级可收缩, 直到页面根节点或外层滚动容器
+ * 这里让滚动容器的各层父级可收缩, 直到页面根节点或外层滚动容器;
+ * 横向容器中的弹性列在 Yoga 中占满行高, 不受 alignItems 影响
  */
 function shrinkAncestors(node) {
   let element = node.parentElement
   while (element?.parentElement && !element.hasAttribute('data-scene') && element.id !== 'root') {
-    const { overflowY, flexDirection } = window.getComputedStyle(element.parentElement)
+    const { overflowY, flexDirection, alignItems } = window.getComputedStyle(element.parentElement)
     if (overflowY === 'auto' || overflowY === 'scroll') return
-    const { flexShrink, position } = window.getComputedStyle(element)
+    const { flexGrow, flexShrink, alignSelf, position } = window.getComputedStyle(element)
+    if (
+      flexGrow !== '0' &&
+      flexDirection.startsWith('row') &&
+      alignItems !== 'stretch' &&
+      alignSelf === 'auto' &&
+      position !== 'absolute'
+    ) {
+      element.style.alignSelf = 'stretch'
+    }
     if (
       flexShrink === '0' &&
       flexDirection.startsWith('column') &&

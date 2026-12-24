@@ -125,6 +125,23 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/2') {
     return json({ status: { id: 3, type: 'do', name: '在看' }, rating: 0, comment: '', tag: [] })
   }
+  if (url.host === 'tinygrail.com' && url.pathname.startsWith('/api/chara/user/item/')) {
+    return json({ State: 0, Value: { Items: [{ Id: 1, Name: '虚空道标', Icon: '', Amount: 1 }] } })
+  }
+  if (url.host === 'tinygrail.com' && url.pathname.startsWith('/api/chara/msrc/')) {
+    return json({
+      State: 0,
+      Value: Array.from({ length: 60 }, (_, index) => ({
+        Id: index + 1,
+        CharacterId: index + 1,
+        Name: `冒烟人物${index + 1}`,
+        Rank: index + 1,
+        Level: 1,
+        Current: 10
+      }))
+    })
+  }
+  if (url.host === 'tinygrail.com') return json({ State: 1 })
   if (url.host === 'api.bgm.tv' && url.pathname === '/collection/1') {
     return json({
       status: { id: 2, type: 'collect', name: '看过' },
@@ -473,6 +490,29 @@ await step('进度输入框可点按, 自动滚动时不收起键盘, 且可提�
   assert.equal(body?.get('watchedeps'), '12', '未提交进度')
   await navigate('goBack')
   await page.waitForSelector('[data-scene="Subject"]', { state: 'detached' })
+})
+
+await step('弹窗内并排的长列表在各自列内滚动, 不遮挡标题与按钮', async () => {
+  await navigate('push', 'TinygrailItems', {})
+  await visible('虚空道标').tap()
+  const item = page.getByText(/冒烟人物1$/).first()
+  await item.waitFor({ state: 'attached' })
+  await page.waitForTimeout(500)
+  await shot('modal-lists')
+  const { height } = page.viewportSize()
+  const input = await page.getByPlaceholder('目标').boundingBox()
+  const submit = await page.getByText('提交', { exact: true }).boundingBox()
+  assert.ok(input.y > 0 && submit.y + submit.height < height, '列表撑出弹窗')
+  const list = await item.evaluate(element => {
+    let node = element
+    while (node && !/auto|scroll/.test(getComputedStyle(node).overflowY)) node = node.parentElement
+    const { top, bottom } = node.getBoundingClientRect()
+    return { top, bottom, scrollable: node.scrollHeight > node.clientHeight }
+  })
+  assert.ok(list.scrollable, '列表不可滚动')
+  assert.ok(list.top >= input.y + input.height && list.bottom <= submit.y, '列表遮挡搜索框或按钮')
+  await navigate('goBack')
+  await page.waitForSelector('[data-scene="TinygrailItems"]', { state: 'detached' })
 })
 
 await step('登录后的请求携带 token 与 cookie, 且重启后保持登录', async () => {

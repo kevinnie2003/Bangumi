@@ -1,7 +1,8 @@
 /**
  * 覆盖 Flex: Yoga 中含弹性子项的行会占满可用宽度, CSS 中位于非 stretch 的纵向容器内时则按内容收缩;
  * 中间隔着一层容器时, 由 data-shrink / data-fill 标记配合 index.html 中的样式处理;
- * 换行容器标记 data-wrap, 子项最宽不超过容器
+ * 换行容器标记 data-wrap, 子项最宽不超过容器;
+ * 底部对齐的横向容器标记 data-end, 子项内的百分比高度按容器高度计算
  */
 import React, { Children, createContext, useContext, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -18,6 +19,7 @@ const FULL_WIDTH = { width: '100%' }
 const DATA_SHRINK = { shrink: '' }
 const DATA_FILL = { fill: '' }
 const DATA_WRAP = { wrap: '' }
+const DATA_END = { end: '' }
 
 const hasFlexItem = children => Children.toArray(children).some(child => child?.type === FlexItem)
 
@@ -55,6 +57,8 @@ function Flex({
           ? DATA_WRAP
           : fillStyle
           ? DATA_FILL
+          : direction === 'row' && align === 'end'
+          ? DATA_END
           : undefined
       }
       {...restProps}

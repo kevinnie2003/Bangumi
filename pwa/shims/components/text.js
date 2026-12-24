@@ -126,7 +126,7 @@ function BaseText({ numberOfLines, children, style, ...props }) {
     <RNWText
       {...props}
       numberOfLines={inner ? undefined : numberOfLines}
-      style={[styles.text, style]}
+      style={StyleSheet.flatten(style)?.width === undefined ? [styles.text, style] : style}
     >
       {inner ? <RNWText numberOfLines={numberOfLines}>{children}</RNWText> : children}
     </RNWText>
