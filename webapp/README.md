@@ -4,17 +4,7 @@
 
 不使用原 App 的源码，因此更轻、更流畅，但**不会随原作者更新**，新功能需要自己添加。
 
-## 功能
-
-- 进度：动画、书籍、三次元、游戏；标记章节、「看到」、筛选、放送时间
-- 条目：收藏、评分、标签、章节、角色、制作人员、关联、目录、讨论、评论、吐槽
-- 发现：今日放送、每日放送、热门、排行榜、搜索、目录
-- 时间胶囊：全站、好友、自己；发吐槽、回复、贴贴
-- 超展开：看帖、回复、楼中楼、贴贴、只看楼主、跳楼
-- 时光机：各类收藏、排序、标签、搜索、好友、时间线
-- 电波提醒、浅色与深色、离线打开
-
-没有做的：小圣杯、年鉴、词云、维基编辑、发新帖、短信、屏蔽用户等。
+功能与使用方法见[仓库首页](../README.MD)。
 
 ## 部署
 
@@ -32,20 +22,24 @@
 | --- | --- | --- |
 | `api.bgm.tv/v0` | 收藏、章节的读写 | 手机直连，不占用 Worker 额度 |
 | `next.bgm.tv/p1` | 其余内容的读取 | 经 Worker 转发 |
-| `bgm.tv` 网页 | 登录、发帖、回复、贴贴、提醒 | 经 Worker 转发 |
+| `bgm.tv` 网页 | 登录、发帖、回复、贴贴、提醒、短信、小组、好友、Dollars | 经 Worker 转发 |
+| B 站、Steam、Anitabi、小圣杯、机核 | 预览图、圣地巡礼、行情、资讯 | 经 Worker 转发 |
+| MyMemory / 百度翻译 | 翻译，后者需要填写自己的账号 | 直连 / 经 Worker 转发 |
 
 `api.bgm.tv` 2.5 秒没有响应时，收藏与章节的读取改用 `next.bgm.tv`；所在网络无法直连时改为经 Worker 转发。
 
-每日放送的时间取自公开数据集 [bangumi-data](https://github.com/bangumi-data/bangumi-data)，没有收录的条目不显示时间。
+放送时间与播放平台取自公开数据集 [bangumi-data](https://github.com/bangumi-data/bangumi-data)，没有收录的条目不显示，放送时间可以在进度页的菜单中自己填写。
 
-登录信息只保存在手机上，密码不保存。
+没有公开接口的操作（发帖、短信、小组等）通过填写并提交 bgm.tv 的网页表单完成，站点改版时可能失效，解析集中在 `src/lib/community.ts`。
+
+登录信息、屏蔽、备注、置顶与设置只保存在手机上，密码不保存。备份文件不含登录信息。
 
 ## 本地开发
 
 ```bash
 npm install
 npm run build
-npm test                    # 冒烟测试，需要先在 pwa/ 安装依赖与 playwright
+npm test                    # 需要先在 pwa/ 安装依赖与 playwright
 npm run dev                 # 开发服务器，地址为 localhost:8090
 node ../pwa/tests/server.mjs 8787   # 开发时另开一个终端，提供转发
 ```
@@ -57,4 +51,6 @@ node ../pwa/tests/server.mjs 8787   # 开发时另开一个终端，提供转发
 | `src/lib/` | 登录、接口、缓存、导航、设置 |
 | `src/ui/` | 页面栈与转场、滚动、弹层、BBCode、列表项等公用组件 |
 | `src/screens/` | 各个页面 |
-| `tests/` | 冒烟测试与模拟的上游接口 |
+| `tests/` | `smoke` 常用操作、`pages` 逐一打开页面与设置、`features` 筛选、布局与备份，`community` 发帖、短信与好友，`upstream` 模拟上游接口 |
+
+发现页的入口登记在 `src/screens/menu.ts`，页面登记在 `src/app.tsx` 与 `src/lib/router.ts`，设置项在 `src/lib/settings.ts`。
