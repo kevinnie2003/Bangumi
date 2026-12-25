@@ -19,7 +19,7 @@
    - `CLOUDFLARE_ACCOUNT_ID`
 2. 打开 Actions 页，启用工作流，然后运行一次 **PWA**（Run workflow）。
 
-其他工作流（IPA 打包、AltStore）是上游自己用的，不要启用：`Update AltStore source` 会往 `master` 提交，造成合并冲突。
+其他工作流（IPA 打包、AltStore）是上游自己用的，不要启用：`Update AltStore source` 会往 `master` 提交。
 
 ### 3. 绑定域名
 

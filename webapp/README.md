@@ -8,7 +8,7 @@
 
 ## 部署
 
-推送到 `master` 且改动了 `webapp/` 或 `pwa/worker/` 时，`.github/workflows/pwa.yml` 自动构建、测试并部署到 Cloudflare Workers，构建或 Chromium 测试失败时线上保持原版本，WebKit 测试失败只提示。在其他分支上手动运行该工作流时只测试，不部署。
+推送到 `main` 且改动了 `webapp/` 或 `pwa/worker/` 时，`.github/workflows/pwa.yml` 自动构建、测试并部署到 Cloudflare Workers，构建或 Chromium 测试失败时线上保持原版本，WebKit 测试失败只提示。在其他分支上手动运行该工作流时只测试，不部署。
 
 转发、白名单与访问口令由 `../pwa/worker/` 提供，首次部署与口令设置见 [pwa/README.md](../pwa/README.md)。
 
