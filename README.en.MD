@@ -1,6 +1,6 @@
 # Bangumi Web
 
-An unofficial [Bangumi (bgm.tv)](https://bgm.tv) client for iPhone that runs from the Home Screen, with no App Store or sideloading.
+An unofficial web client for [Bangumi (bgm.tv)](https://bgm.tv), designed for phones.
 
 The interface and features follow the mobile app [czy0729/Bangumi](https://github.com/czy0729/Bangumi), rewritten from scratch with Preact. This is a personal project and is not affiliated with bgm.tv or the original author. The app itself is in Chinese.
 
@@ -11,8 +11,7 @@ The interface and features follow the mobile app [czy0729/Bangumi](https://githu
 Browsers do not let a web page send signed-in requests to bgm.tv, so everyone deploys their own copy with a small forwarding Worker. The Cloudflare free plan is enough.
 
 1. Fork this repository and follow the [deployment guide](./pwa/README.md) (Chinese), including the access password.
-2. Open your address in Safari on iPhone → Share → Add to Home Screen.
-3. Open it from the Home Screen and sign in.
+2. Open your address on your phone and sign in. You can also add it to the Home Screen.
 
 Sign-in data stays on the phone. The password is not stored.
 

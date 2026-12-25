@@ -1,6 +1,6 @@
 # Bangumi 网页版
 
-在 iPhone 上「添加到主屏幕」使用的 [Bangumi 番组计划](https://bgm.tv) 第三方客户端。
+[Bangumi 番组计划](https://bgm.tv) 的第三方网页客户端，为手机设计。
 
 界面与功能参照 [czy0729/Bangumi](https://github.com/czy0729/Bangumi) 的手机 App，用 Preact 重新编写。原 App 在 iOS 上没有稳定的安装方式，网页版不需要 App Store、侧载或签名。
 
@@ -33,8 +33,7 @@
 浏览器不允许网页带登录状态直接请求 bgm.tv，需要一个转发服务，因此每个人要部署在自己的 Cloudflare 账号下，免费套餐即可：
 
 1. Fork 本仓库，按[部署说明](./pwa/README.md)配置 Cloudflare 与 GitHub，并设置访问口令。
-2. 用 iPhone 的 Safari 打开自己的网址 → 分享 → 添加到主屏幕。
-3. 从桌面图标打开并登录。
+2. 用手机打开自己的网址并登录，也可以添加到主屏幕。
 
 登录信息只保存在手机上，密码不保存。
 
