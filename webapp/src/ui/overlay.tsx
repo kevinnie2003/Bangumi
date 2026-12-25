@@ -170,7 +170,10 @@ export function Toast() {
   const { value } = message
   useEffect(() => {
     if (!value) return
-    const timer = setTimeout(() => (message.value = null), 2400)
+    // 清理在绘制后才执行, 到时可能已经换成新的提示
+    const timer = setTimeout(() => {
+      if (message.peek() === value) message.value = null
+    }, 2400)
     return () => clearTimeout(timer)
   }, [value])
   return (

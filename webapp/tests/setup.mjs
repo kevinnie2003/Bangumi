@@ -151,6 +151,8 @@ export async function step(name, run) {
     await page
       .screenshot({ path: path.join(output, `${suite}-${browserName}-${count}.png`) })
       .catch(() => {})
+    state.isWriteFailing = false
+    state.isStalled = false
     // 后面的用例从首页开始, 该地址不加载应用
     await page.goto(`${url}/_ics`)
     await page.evaluate(() => localStorage.removeItem('bgm:navigation'))
