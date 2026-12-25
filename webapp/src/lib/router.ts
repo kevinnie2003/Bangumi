@@ -63,8 +63,6 @@ export interface Routes {
   Jumps: undefined
   SubjectLayout: undefined
   MenuLayout: undefined
-  Tinygrail: undefined
-  TinygrailChara: { id: number; title: string }
 }
 
 export type RouteName = keyof Routes
@@ -99,14 +97,16 @@ interface Snapshot {
   time: number
 }
 
-/** 系统回收页面后回到之前的位置 */
-export function restoreNavigation() {
+/** 系统回收页面后回到之前的位置, 遇到更新后已去掉的页面时停在它的上一页 */
+export function restoreNavigation(screens: object) {
   const snapshot = readLocal<Snapshot>('navigation')
   // 先清除, 恢复出错时下次从首页开始
   writeLocal('navigation', null)
   if (!snapshot || Date.now() - snapshot.time > RESTORE_WITHIN) return
   tab.value = snapshot.tab
-  stack.value = snapshot.stack.map(route => ({ ...route, key: nextKey++ }))
+  const removed = snapshot.stack.findIndex(({ name }) => !(name in screens))
+  const kept = removed < 0 ? snapshot.stack : snapshot.stack.slice(0, removed)
+  stack.value = kept.map(route => ({ ...route, key: nextKey++ }))
 }
 
 export function saveNavigation() {

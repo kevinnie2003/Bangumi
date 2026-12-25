@@ -23,7 +23,7 @@
 | `api.bgm.tv/v0` | 收藏、章节的读写 | 手机直连，不占用 Worker 额度 |
 | `next.bgm.tv/p1` | 其余内容的读取 | 经 Worker 转发 |
 | `bgm.tv` 网页 | 登录、发帖、回复、贴贴、提醒、短信、小组、好友、Dollars | 经 Worker 转发 |
-| B 站、Steam、Anitabi、小圣杯、机核 | 预览图、圣地巡礼、行情、资讯 | 经 Worker 转发 |
+| B 站、Steam、Anitabi、机核 | 预览图、圣地巡礼、资讯 | 经 Worker 转发 |
 | MyMemory / 百度翻译 | 翻译，后者需要填写自己的账号 | 直连 / 经 Worker 转发 |
 
 `api.bgm.tv` 2.5 秒没有响应时，收藏与章节的读取改用 `next.bgm.tv`；所在网络无法直连时改为经 Worker 转发。

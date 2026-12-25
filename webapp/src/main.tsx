@@ -1,5 +1,5 @@
 import { render } from 'preact'
-import { App } from './app'
+import { App, SCREENS } from './app'
 import { importLegacy } from './lib/legacy'
 import { restoreNavigation, saveNavigation } from './lib/router'
 import { trimCache } from './lib/store'
@@ -9,7 +9,7 @@ import './screens.css'
 
 setupViewport()
 await importLegacy()
-restoreNavigation()
+restoreNavigation(SCREENS)
 render(<App />, document.getElementById('app')!)
 
 document.addEventListener('visibilitychange', () => {

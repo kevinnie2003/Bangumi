@@ -60,11 +60,6 @@ export function Mono({ kind, id, title, cover }: Props) {
   const openMenu = () =>
     showMenu([
       { label: '讨论', icon: 'message', onSelect: openTopic },
-      kind === 'character' && {
-        label: '小圣杯',
-        icon: 'coin',
-        onSelect: () => push('TinygrailChara', { id, title: name })
-      },
       { label: '分享', icon: 'share', onSelect: () => share(name, url) },
       {
         label: '在浏览器中打开',

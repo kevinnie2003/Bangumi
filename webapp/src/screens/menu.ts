@@ -66,7 +66,6 @@ export const MENU: MenuEntry[] = [
   },
   { key: 'yearbook', label: '年鉴', icon: 'award', open: () => push('Yearbook') },
   { key: 'wiki', label: '维基', icon: 'wiki', open: () => push('Wiki') },
-  { key: 'tinygrail', label: '小圣杯', icon: 'coin', open: () => push('Tinygrail') },
   { key: 'backup', label: '本地备份', icon: 'save', open: () => push('Backup') },
   { key: 'settings', label: '设置', icon: 'settings', open: () => push('Settings') },
   { key: 'more', label: '全部', icon: 'menu', open: () => push('More') }

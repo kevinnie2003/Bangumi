@@ -288,6 +288,26 @@ await step('重新打开后保持登录, 离线时显示缓存', async () => {
   await context.setOffline(false)
 })
 
+await step('恢复到上次的页面, 已去掉的页面停在上一页', async () => {
+  const restore = async stack => {
+    await page.goto(`${url}/_ics`)
+    await page.evaluate(
+      value => localStorage.setItem('bgm:navigation', value),
+      JSON.stringify({ tab: 'discovery', time: Date.now(), stack })
+    )
+    await page.goto(url)
+    await page.locator('.scene').nth(1).waitFor({ state: 'attached' })
+    await settled()
+    return page.locator('.scene').count()
+  }
+  const more = { name: 'More', params: {} }
+  assert.equal(await restore([more, { name: 'Tags', params: {} }]), 3)
+  assert.equal(await restore([more, { name: 'Tinygrail', params: {} }]), 2)
+  await scene().getByText('全部功能').waitFor()
+  await back()
+  await selectTab('进度')
+})
+
 await step('沿用旧版的登录与主题, 并清除旧版缓存', async () => {
   await context.clearCookies()
   // 在不加载应用的地址上清空数据, 写入旧版格式的数据

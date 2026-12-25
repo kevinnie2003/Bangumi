@@ -31,7 +31,6 @@ import { Subject } from './screens/subject'
 import { Collects, Pilgrimage } from './screens/subject-extras'
 import { Characters, Comments, Reviews, Staff, SubjectInfo, Topics } from './screens/subject-lists'
 import { Timeline, UserTimeline } from './screens/timeline'
-import { Tinygrail, TinygrailChara } from './screens/tinygrail'
 import { Topic } from './screens/topic'
 import { UserList } from './screens/user-list'
 import { Revisions, Wiki } from './screens/wiki'
@@ -40,7 +39,7 @@ import { Overlays, Toast } from './ui/overlay'
 import { ActiveContext, TabContext } from './ui/scroll'
 import { Stack } from './ui/stack'
 
-const SCREENS: Record<RouteName, FunctionComponent<any>> = {
+export const SCREENS: Record<RouteName, FunctionComponent<any>> = {
   Backup,
   Blocks,
   Blogs,
@@ -81,8 +80,6 @@ const SCREENS: Record<RouteName, FunctionComponent<any>> = {
   SubjectInfo,
   SubjectLayout,
   Tags,
-  Tinygrail,
-  TinygrailChara,
   Topic,
   Topics,
   User: Profile,

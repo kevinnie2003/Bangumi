@@ -1066,10 +1066,6 @@ input[type='search']::-webkit-search-cancel-button {
   text-align: center;
 }
 
-.state-note a {
-  padding: 0 3px;
-}
-
 .translation {
   min-height: 120px;
   max-height: 60vh;
@@ -1285,88 +1281,6 @@ input[type='search']::-webkit-search-cancel-button {
 
 .cloud button[data-tone='3'] {
   color: var(--sub);
-}
-
-/* 小圣杯 */
-
-.chara-price {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  color: var(--title);
-}
-
-.fluctuation[data-sign='1'] {
-  color: #fff;
-  background: rgb(222, 58, 74);
-}
-
-.fluctuation[data-sign='-1'] {
-  color: #fff;
-  background: rgb(22, 140, 82);
-}
-
-.chara-head {
-  padding: 12px var(--wind);
-}
-
-.chara-current {
-  font-size: 22px;
-  color: var(--title);
-}
-
-.depth {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 28px;
-  padding: 0 var(--wind);
-  font-size: 13px;
-}
-
-.price-line {
-  margin: 0;
-  padding: 0 var(--wind);
-}
-
-.price-plot {
-  position: relative;
-  height: 110px;
-  margin: 4px 0;
-  border-bottom: 1px solid var(--border);
-  touch-action: pan-y;
-}
-
-.price-line svg {
-  display: block;
-  width: 100%;
-  height: 110px;
-}
-
-.price-cross {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--sub);
-}
-
-.price-dot {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  background: var(--primary);
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg);
-}
-
-.price-line polyline {
-  fill: none;
-  stroke: var(--primary);
-  stroke-width: 2;
-  stroke-linejoin: round;
 }
 
 /* 设置 */
